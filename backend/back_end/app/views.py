@@ -43,6 +43,7 @@ from .services.promotion_service import promote_student
 from .enterprise_permissions import HasRBACPermission
 from .rbac import can
 from .shamsi import convert_query_date, format_calendar_date, get_module_calendar, normalize_calendar_settings
+from .student_eligibility import active_enrollment_q, active_student_q
 
 
 def require_permission(user, code):
@@ -254,7 +255,7 @@ class DashboardView(APIView):
         month_start = today - timedelta(days=30)
         year_start = today.replace(month=1, day=1)
 
-        total_students=Students.objects.filter(tenant=tenant).count()
+        total_students=Students.objects.filter(active_student_q(), tenant=tenant).count()
         total_teachers=Teachers.objects.filter(tenant=tenant).count()
         total_classes=Classes.objects.filter(tenant=tenant).count()
         total_staff=Staff.objects.filter(tenant=tenant).count()
@@ -509,7 +510,7 @@ def studentsApi(request):
             students = students.filter(billing_outstanding__lte=max_outstanding)
 
         active_enrollments = Enrollment.objects.filter(
-            status=Enrollment.Status.ACTIVE
+            active_enrollment_q()
         ).select_related(
             "course",
             "batch",
@@ -749,7 +750,7 @@ def classApi(request):
             classes = classes.prefetch_related("teachers").annotate(
                 active_student_count=Count(
                     "enrollments",
-                    filter=Q(enrollments__status=Enrollment.Status.ACTIVE),
+                    filter=active_enrollment_q("enrollments"),
                     distinct=True,
                 ),
                 teachers_total=Count("teachers", distinct=True),
@@ -794,22 +795,17 @@ def Mark_attendance_view(request,class_id):
         return Response({'error':'Could not find the class'},status=status.HTTP_404_NOT_FOUND)
     
     for record in attendance_data:
-        try:
-            student = Students.objects.get(
-    id=record["student_id"],
-    tenant=tenant
-)
-        except Students.DoesNotExist:
-            continue
-
         status_value = record.get("status") or (Attendance.Status.PRESENT if record.get('is_present',False) else Attendance.Status.ABSENT)
         is_present=status_value in [Attendance.Status.PRESENT, Attendance.Status.LATE]
         enrollment = Enrollment.objects.filter(
+            active_enrollment_q(),
             tenant=tenant,
-            student=student,
+            student_id=record["student_id"],
             batch=class_instance,
-            status=Enrollment.Status.ACTIVE,
-        ).first()
+        ).select_related("student", "course").first()
+        if not enrollment:
+            continue
+        student = enrollment.student
         # Use (student, date) as the lookup to respect the model's unique_together
         # and set class_fk and is_present in defaults. This avoids IntegrityError
         # when a record for the same student+date exists but with a different class_fk.
@@ -842,7 +838,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
         return AttendanceSessionSerializer
 
     def get_record_queryset(self):
-        return Attendance.objects.select_related("student").only(
+        return Attendance.objects.filter(active_student_q("student")).select_related("student").only(
             "id",
             "session_id",
             "student_id",
@@ -893,13 +889,13 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(date__lte=convert_query_date(end_date, self.request.user.tenant, "attendance"))
         if self.action == "list":
             queryset = queryset.annotate(
-                present_count=Count("records", filter=Q(records__status=Attendance.Status.PRESENT), distinct=True),
-                absent_count=Count("records", filter=Q(records__status=Attendance.Status.ABSENT), distinct=True),
-                late_count=Count("records", filter=Q(records__status=Attendance.Status.LATE), distinct=True),
-                excused_count=Count("records", filter=Q(records__status=Attendance.Status.EXCUSED), distinct=True),
+                present_count=Count("records", filter=Q(records__status=Attendance.Status.PRESENT) & active_student_q("records__student"), distinct=True),
+                absent_count=Count("records", filter=Q(records__status=Attendance.Status.ABSENT) & active_student_q("records__student"), distinct=True),
+                late_count=Count("records", filter=Q(records__status=Attendance.Status.LATE) & active_student_q("records__student"), distinct=True),
+                excused_count=Count("records", filter=Q(records__status=Attendance.Status.EXCUSED) & active_student_q("records__student"), distinct=True),
                 leave_count=Count(
                     "records",
-                    filter=Q(records__status__in=[Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE]),
+                    filter=Q(records__status__in=[Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE]) & active_student_q("records__student"),
                     distinct=True,
                 ),
             )
@@ -937,7 +933,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
                 "created_by": request.user,
             },
         )
-        enrollments = Enrollment.objects.filter(tenant=request.user.tenant, batch=batch, status=Enrollment.Status.ACTIVE).select_related("student", "course")
+        enrollments = Enrollment.objects.filter(active_enrollment_q(), tenant=request.user.tenant, batch=batch).select_related("student", "student__user", "course")
         for enrollment in enrollments:
             Attendance.objects.update_or_create(
                 tenant=request.user.tenant,
@@ -962,7 +958,12 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
         if session.status == AttendanceSession.Status.LOCKED:
             return Response({"detail": "Attendance session is locked."}, status=status.HTTP_400_BAD_REQUEST)
         for row in request.data.get("records", []):
-            record = get_object_or_404(Attendance, id=row.get("id"), session=session, tenant=request.user.tenant)
+            record = get_object_or_404(
+                Attendance.objects.filter(active_student_q("student")),
+                id=row.get("id"),
+                session=session,
+                tenant=request.user.tenant,
+            )
             status_value = row.get("status", record.status)
             record.status = status_value
             record.is_present = status_value in [Attendance.Status.PRESENT, Attendance.Status.LATE]
@@ -997,7 +998,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def dashboard(self, request):
         today = timezone.localdate()
-        queryset = Attendance.objects.filter(tenant=request.user.tenant, date=today)
+        queryset = Attendance.objects.filter(active_student_q("student"), tenant=request.user.tenant, date=today)
         if is_teacher_user(request.user):
             queryset = queryset.filter(class_fk__teachers=request.user.teacher_profile)
         total = queryset.count()
@@ -1005,7 +1006,7 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
         absent = queryset.filter(status=Attendance.Status.ABSENT).count()
         late = queryset.filter(status=Attendance.Status.LATE).count()
         leave = queryset.filter(status__in=[Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE]).count()
-        low_students = Students.objects.filter(tenant=request.user.tenant, attendances__isnull=False).annotate(
+        low_students = Students.objects.filter(active_student_q(), tenant=request.user.tenant, attendances__isnull=False).annotate(
             total_attendance=Count("attendances"),
             present_attendance=Count("attendances", filter=Q(attendances__status__in=[Attendance.Status.PRESENT, Attendance.Status.LATE])),
         )[:20]
@@ -1040,7 +1041,7 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         return AttendanceSerializer
 
     def get_queryset(self):
-        queryset = Attendance.objects.filter(tenant=self.request.user.tenant).select_related("student", "enrollment", "course", "class_fk", "teacher", "marked_by")
+        queryset = Attendance.objects.filter(active_student_q("student"), tenant=self.request.user.tenant).select_related("student", "enrollment", "course", "class_fk", "teacher", "marked_by")
         if is_teacher_user(self.request.user):
             queryset = queryset.filter(class_fk__teachers=self.request.user.teacher_profile)
         for param, field in [("student", "student_id"), ("batch", "class_fk_id"), ("course", "course_id"), ("teacher", "teacher_id"), ("session", "session_id")]:
@@ -1083,9 +1084,11 @@ class StudentByClassView(APIView):
             return Response({"detail": "You do not have permission to access this class."}, status=status.HTTP_403_FORBIDDEN)
         summary = request.query_params.get("summary") in ["1", "true", "yes"]
         students = Students.objects.filter(
+    active_student_q(),
     tenant=request.user.tenant,
     enrollments__batch_id=class_id,
-    enrollments__status=Enrollment.Status.ACTIVE
+    enrollments__status=Enrollment.Status.ACTIVE,
+    enrollments__is_archived=False,
 ).select_related("user")
         if summary:
             students = students.annotate(
@@ -2227,6 +2230,7 @@ class MarksViewSet(viewsets.ModelViewSet):
     rbac_resource = "assessments"
     def get_queryset(self):
         queryset = Marks.objects.filter(
+            active_student_q("student"),
             tenant=self.request.user.tenant
         ).select_related("student")
         if is_teacher_user(self.request.user):
@@ -2307,6 +2311,8 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Enrollment.objects.filter(tenant=self.request.user.tenant).select_related("student", "course", "batch")
+        if self.request.query_params.get("operational") in ["1", "true", "yes"]:
+            queryset = queryset.filter(active_enrollment_q())
         if is_teacher_user(self.request.user):
             queryset = queryset.filter(batch__teachers=self.request.user.teacher_profile)
         return queryset
@@ -2393,7 +2399,7 @@ class AssignmetViewSet(viewsets.ModelViewSet):
             created_by=request.user
         )
 
-            enrollments = assignment.class_assigned.enrollments.filter(status=Enrollment.Status.ACTIVE).select_related("student")
+            enrollments = assignment.class_assigned.enrollments.filter(active_enrollment_q()).select_related("student", "student__user")
             submissions = [
     Submission(
         assignment=assignment,
@@ -2428,6 +2434,7 @@ class SubmissionViewSet(viewsets.ModelViewSet):
     serializer_class = SubmissionSerializer
     def get_queryset(self):
         queryset = Submission.objects.filter(
+            active_student_q("student"),
             tenant=self.request.user.tenant
         ).select_related(
             "assignment",
@@ -2450,7 +2457,7 @@ class SubmissionViewSet(viewsets.ModelViewSet):
             # If submission exists, update
             if submission_id:
                 try:
-                    submission = Submission.objects.get(
+                    submission = Submission.objects.filter(active_student_q("student")).get(
     id=submission_id,
     tenant=request.user.tenant
 )
@@ -2470,11 +2477,20 @@ class SubmissionViewSet(viewsets.ModelViewSet):
                 assignment = get_object_or_404(Assignment, id=assignment_id, tenant=request.user.tenant)
                 if is_teacher_user(request.user) and not user_can_access_class(request.user, assignment.class_assigned):
                     continue
+                enrollment = Enrollment.objects.filter(
+                    active_enrollment_q(),
+                    tenant=request.user.tenant,
+                    student_id=student_id,
+                    batch=assignment.class_assigned,
+                ).first()
+                if not enrollment:
+                    continue
                 submission, created = Submission.objects.get_or_create(
     tenant=request.user.tenant,
     student_id=student_id,
     assignment_id=assignment_id,
     defaults={
+        "enrollment": enrollment,
         "marks_obtained": item.get("marks_obtained"),
         "suggestion": item.get("suggestion", ""),
         "status": item.get("status", "pending"),

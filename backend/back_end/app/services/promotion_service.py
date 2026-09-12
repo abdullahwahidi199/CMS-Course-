@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from app.models import Classes, Enrollment, EnrollmentBillingProfile, PromotionHistory, Students
 from app.services.billing_service import generate_invoice_for_profile, get_or_create_billing_profile
+from app.student_eligibility import active_enrollment_q, is_active_student
 
 
 @transaction.atomic
@@ -18,12 +19,15 @@ def promote_student(student, new_batch, user=None, remarks="", promotion_date=No
     if isinstance(new_batch, int):
         new_batch = Classes.objects.select_related("course", "tenant").get(id=new_batch, tenant=student.tenant)
 
+    if not is_active_student(student):
+        raise ValidationError("Inactive students cannot be promoted.")
+
     if new_batch.tenant_id != student.tenant_id:
         raise ValidationError("New class must belong to the same tenant as the student.")
 
     active_enrollments = list(
         Enrollment.objects.select_for_update()
-        .filter(student=student, tenant=student.tenant, status=Enrollment.Status.ACTIVE)
+        .filter(active_enrollment_q(), student=student, tenant=student.tenant)
         .select_related("batch", "course")
         .order_by("-enrollment_date", "-created_at")
     )

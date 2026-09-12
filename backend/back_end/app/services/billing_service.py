@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from ..models import Enrollment, EnrollmentBillingProfile, FeePlan, Invoice, Notification, Payment, StudentLedgerEntry
 from ..shamsi import CALENDAR_SHAMSI, shamsi_month_length, to_gregorian
+from ..student_eligibility import active_enrollment_q, is_active_enrollment
 from .notification_service import notify_admins, send_notification
 
 
@@ -290,6 +291,8 @@ def update_unpaid_invoice_totals(invoice, totals, due_date, user=None):
 
 @transaction.atomic
 def generate_invoice_for_profile(*, profile, month, year, user=None, due_date=None, period_calendar=None):
+    if not is_active_enrollment(profile.enrollment):
+        return None, False
     if profile.billing_status != EnrollmentBillingProfile.Status.ACTIVE:
         return None, False
     period_start = period_start_date(month, year, period_calendar)
@@ -374,7 +377,7 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
     def value_id(value):
         return getattr(value, "pk", value)
 
-    filters = {"tenant": tenant, "status": Enrollment.Status.ACTIVE, "is_archived": False}
+    filters = {"tenant": tenant}
     if course:
         filters["course_id"] = value_id(course)
     if batch:
@@ -384,8 +387,8 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
     if enrollment:
         filters["id"] = value_id(enrollment)
 
-    enrollments = Enrollment.objects.filter(**filters).select_related(
-        "billing_profile__fee_plan", "student", "course", "batch"
+    enrollments = Enrollment.objects.filter(active_enrollment_q(), **filters).select_related(
+        "billing_profile__fee_plan", "student", "student__user", "course", "batch"
     )
 
     created_invoices = []

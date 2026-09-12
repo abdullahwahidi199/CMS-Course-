@@ -1,9 +1,11 @@
 from django.db import transaction
 from django.db.models import Q
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from app.models import Classes, Enrollment, EnrollmentBillingProfile, Invoice
 from app.services.billing_service import generate_invoice_for_profile, get_or_create_billing_profile
+from app.student_eligibility import is_active_student
 
 
 ACTIVE_BILLING_STATUSES = {
@@ -20,6 +22,8 @@ ACTIVE_BILLING_STATUSES = {
 
 @transaction.atomic
 def create_enrollment(*, tenant, student, batch, course=None, enrollment_date=None, status=Enrollment.Status.ACTIVE, created_by=None, remarks=""):
+    if status == Enrollment.Status.ACTIVE and not is_active_student(student):
+        raise ValidationError("Only active students can be enrolled in a class.")
     if isinstance(batch, int):
         batch = Classes.objects.select_related("course").get(id=batch, tenant=tenant)
     course = batch.course or course
@@ -47,6 +51,8 @@ def create_enrollment(*, tenant, student, batch, course=None, enrollment_date=No
 
 @transaction.atomic
 def transition_enrollment(enrollment, *, status, user=None, completed_date=None):
+    if status == Enrollment.Status.ACTIVE and not is_active_student(enrollment.student):
+        raise ValidationError("An inactive student enrollment cannot be activated.")
     enrollment.status = status
     if status == Enrollment.Status.COMPLETED:
         enrollment.completed_date = completed_date or timezone.localdate()

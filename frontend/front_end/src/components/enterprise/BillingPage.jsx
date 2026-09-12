@@ -163,7 +163,7 @@ export default function BillingPage() {
   const summary = useApiResource("/v1/invoices/revenue-summary/");
   const courses = useApiResource("/courses/", { fetchAllPages: true });
   const batches = useApiResource("/classes/", { fetchAllPages: true });
-  const enrollments = useApiResource("/enrollments/", { fetchAllPages: true });
+  const enrollments = useApiResource("/enrollments/?operational=1", { fetchAllPages: true });
 
   const [tenant, setTenant] = useState(null);
   const invoiceRows = invoices.results;

@@ -24,6 +24,7 @@ from .models import (
     Teachers,
 )
 from .shamsi import CALENDAR_GREGORIAN, CALENDAR_SHAMSI, CalendarModelSerializer, ShamsiDateField, get_module_calendar
+from .student_eligibility import is_active_enrollment, is_active_student
 
 
 class ChoiceFieldSerializer(serializers.Serializer):
@@ -86,6 +87,8 @@ class AssessmentResultSerializer(CalendarModelSerializer):
             raise serializers.ValidationError({"marks_obtained": "Marks cannot exceed assessment maximum marks."})
         if assessment and enrollment and assessment.batch_id and enrollment.batch_id != assessment.batch_id:
             raise serializers.ValidationError({"enrollment": "Enrollment does not belong to this assessment batch."})
+        if enrollment and not is_active_enrollment(enrollment):
+            raise serializers.ValidationError({"enrollment": "Marks can only be recorded for an active student enrollment."})
         return attrs
 
 
@@ -94,7 +97,7 @@ class AssessmentSerializer(CalendarModelSerializer):
     course_name = serializers.CharField(source="course.name", read_only=True)
     batch_name = serializers.CharField(source="batch.name", read_only=True)
     teacher_name = serializers.CharField(source="teacher.full_name", read_only=True)
-    results = AssessmentResultSerializer(many=True, read_only=True)
+    results = serializers.SerializerMethodField()
 
     class Meta:
         model = Assessment
@@ -120,6 +123,15 @@ class AssessmentSerializer(CalendarModelSerializer):
             "created_by",
         ]
         read_only_fields = ["publish_date", "created_at", "updated_at", "created_by"]
+
+    def get_results(self, obj):
+        results = obj.results.filter(
+            student__is_active=True,
+            student__is_archived=False,
+            student__user__is_active=True,
+            student__user__is_deactivated=False,
+        )
+        return AssessmentResultSerializer(results, many=True, context=self.context).data
 
     def validate(self, attrs):
         maximum = attrs.get("maximum_marks", getattr(self.instance, "maximum_marks", None))
@@ -296,6 +308,8 @@ class InvoiceSerializer(CalendarModelSerializer):
         if Decimal(str(amount or 0)) < 0 or Decimal(str(discount or 0)) < 0:
             raise serializers.ValidationError("Invoice amounts cannot be negative.")
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
+        if self.instance is None and enrollment and not is_active_enrollment(enrollment):
+            raise serializers.ValidationError({"enrollment": "Invoices can only be created for an active student enrollment."})
         if enrollment:
             attrs["student"] = enrollment.student
             attrs["course"] = enrollment.course
@@ -323,6 +337,15 @@ class GenerateInvoicesSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         request = self.context.get("request")
+        tenant = getattr(getattr(request, "user", None), "tenant", None)
+        for field in ("course", "batch", "student", "enrollment"):
+            value = attrs.get(field)
+            if value and value.tenant_id != getattr(tenant, "id", None):
+                raise serializers.ValidationError({field: "Selection does not belong to your institution."})
+        if attrs.get("student") and not is_active_student(attrs["student"]):
+            raise serializers.ValidationError({"student": "Invoices can only be generated for active students."})
+        if attrs.get("enrollment") and not is_active_enrollment(attrs["enrollment"]):
+            raise serializers.ValidationError({"enrollment": "Invoices can only be generated for active student enrollments."})
         calendar_type = get_module_calendar(getattr(getattr(request, "user", None), "tenant", None), "invoices")
         year = int(attrs.get("year"))
         if calendar_type == CALENDAR_GREGORIAN and year < 2000:

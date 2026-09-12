@@ -35,6 +35,7 @@ from .models import (
     StationeryItem,
     StudentLedgerEntry,
     Students,
+    Submission,
     Teachers,
     Tenant,
     TenantPublicSiteSettings,
@@ -152,6 +153,50 @@ class EnterpriseServiceTests(TestCase):
         self.assertEqual(invoice.paid_amount, Decimal("400"))
         self.assertEqual(invoice.balance, Decimal("700.00"))
         self.assertEqual(invoice.status, "partial")
+
+    def test_deactivated_student_is_not_billed_or_given_new_exam_marks(self):
+        FeePlan.objects.create(
+            tenant=self.tenant,
+            course=self.course,
+            monthly_fee=Decimal("500"),
+            currency="USD",
+            created_by=self.admin,
+        )
+        assessment = Assessment.objects.create(
+            tenant=self.tenant,
+            course=self.course,
+            batch=self.batch,
+            teacher=self.teacher,
+            title="Final",
+            assessment_type=Assessment.AssessmentType.FINAL_EXAM,
+            maximum_marks=Decimal("100"),
+            passing_marks=Decimal("50"),
+            assessment_date=timezone.localdate(),
+            created_by=self.admin,
+        )
+        self.student.is_active = False
+        self.student.save(update_fields=["is_active"])
+        self.student_user.is_active = False
+        self.student_user.is_deactivated = True
+        self.student_user.save(update_fields=["is_active", "is_deactivated"])
+
+        invoices = generate_monthly_invoices(
+            tenant=self.tenant,
+            month=9,
+            year=2026,
+            due_date=date(2026, 9, 20),
+            user=self.admin,
+        )
+
+        self.assertEqual(invoices, [])
+        self.assertFalse(Invoice.objects.filter(enrollment=self.enrollment).exists())
+        with self.assertRaisesMessage(ValueError, "active student enrollment"):
+            save_assessment_result(
+                assessment=assessment,
+                enrollment=self.enrollment,
+                marks_obtained=75,
+                user=self.admin,
+            )
 
     def test_payment_collection_can_apply_discount_before_payment(self):
         FeePlan.objects.create(
@@ -825,6 +870,45 @@ class SummaryEndpointTests(TestCase):
         self.assertEqual(response.data[0]["present_count"], 1)
         self.assertEqual(response.data[0]["absent_count"], 1)
         self.assertNotIn("records", response.data[0])
+
+    def test_deactivated_student_disappears_from_current_class_work(self):
+        historical_attendance_ids = set(self.student.attendances.values_list("id", flat=True))
+        self.client.force_authenticate(user=self.admin)
+
+        deactivate = self.client.post(f"/api/students/{self.student.id}/deactivate/")
+        roster = self.client.get(f"/api/students/by-class/{self.batch.id}/?summary=1")
+        classes = self.client.get("/api/classes/?summary=1&active_only=1")
+        attendance = self.client.post(
+            "/api/attendance-sessions/open/",
+            {"batch": self.batch.id, "date": "2026-08-03"},
+            format="json",
+        )
+        assignment = self.client.post(
+            "/api/assignments/",
+            {
+                "class_assigned": self.batch.id,
+                "title": "Inactive roster check",
+                "discription": "Should not create a student submission",
+                "due_date": "2026-08-10",
+                "total_marks": 100,
+            },
+            format="json",
+        )
+
+        self.assertEqual(deactivate.status_code, 200)
+        self.assertEqual(roster.status_code, 200)
+        self.assertEqual(roster.data, [])
+        class_row = next(row for row in classes.data if row["id"] == self.batch.id)
+        self.assertEqual(class_row["student_count"], 0)
+        self.assertEqual(attendance.status_code, 201)
+        self.assertEqual(attendance.data["records"], [])
+        self.assertEqual(assignment.status_code, 201)
+        self.assertFalse(Submission.objects.filter(assignment_id=assignment.data["id"]).exists())
+        self.assertEqual(
+            set(Attendance.objects.filter(student=self.student).values_list("id", flat=True)),
+            historical_attendance_ids,
+        )
+        self.assertTrue(Enrollment.objects.filter(id=self.enrollment.id, status=Enrollment.Status.ACTIVE).exists())
 
 
 class PublicOnlinePageTests(TestCase):

@@ -7,6 +7,7 @@ from django.db.models import DateField, DateTimeField
 from django.db.models import Avg, Count, F, Q, Sum
 from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models.functions import TruncMonth
 from rest_framework import status, viewsets
@@ -63,6 +64,7 @@ from .models import (
     Teachers,
 )
 from .shamsi import convert_query_date, convert_rows_dates, format_calendar_date, get_module_calendar
+from .student_eligibility import active_enrollment_q, active_student_q
 
 
 class TenantScopedViewSet(viewsets.ModelViewSet):
@@ -292,7 +294,14 @@ class AssessmentViewSet(TenantScopedViewSet):
         results = []
         with transaction.atomic():
             for row in serializer.validated_data["results"]:
-                enrollment = Enrollment.objects.select_related("student").get(id=row["enrollment"], tenant=assessment.tenant)
+                enrollments = Enrollment.objects.filter(active_enrollment_q(), tenant=assessment.tenant)
+                if assessment.batch_id:
+                    enrollments = enrollments.filter(batch=assessment.batch)
+                elif assessment.course_id:
+                    enrollments = enrollments.filter(course=assessment.course)
+                enrollment = get_object_or_404(
+                    enrollments.select_related("student", "student__user"), id=row["enrollment"]
+                )
                 result = save_assessment_result(
                     assessment=assessment,
                     enrollment=enrollment,
@@ -313,7 +322,7 @@ class AssessmentResultViewSet(TenantScopedViewSet):
     filter_fields = ["assessment", "student", "grade", "is_passed"]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().filter(active_student_q("student"))
         user = self.request.user
         role_slug = user.role.slug if user.role_id else ""
         if role_slug == "student" and hasattr(user, "student_profile"):
@@ -325,7 +334,7 @@ class AssessmentResultViewSet(TenantScopedViewSet):
     def perform_create(self, serializer):
         result = save_assessment_result(
             assessment=serializer.validated_data["assessment"],
-            student=serializer.validated_data["student"],
+            enrollment=serializer.validated_data["enrollment"],
             marks_obtained=serializer.validated_data["marks_obtained"],
             remarks=serializer.validated_data.get("remarks", ""),
             user=self.request.user,
@@ -335,7 +344,7 @@ class AssessmentResultViewSet(TenantScopedViewSet):
     def perform_update(self, serializer):
         result = save_assessment_result(
             assessment=serializer.validated_data.get("assessment", serializer.instance.assessment),
-            student=serializer.validated_data.get("student", serializer.instance.student),
+            enrollment=serializer.validated_data.get("enrollment", serializer.instance.enrollment),
             marks_obtained=serializer.validated_data.get("marks_obtained", serializer.instance.marks_obtained),
             remarks=serializer.validated_data.get("remarks", serializer.instance.remarks),
             user=self.request.user,
@@ -349,7 +358,14 @@ class AssessmentResultViewSet(TenantScopedViewSet):
         results = []
         with transaction.atomic():
             for row in rows:
-                enrollment = Enrollment.objects.select_related("student").get(id=row["enrollment"], tenant=request.user.tenant)
+                enrollments = Enrollment.objects.filter(active_enrollment_q(), tenant=request.user.tenant)
+                if assessment.batch_id:
+                    enrollments = enrollments.filter(batch=assessment.batch)
+                elif assessment.course_id:
+                    enrollments = enrollments.filter(course=assessment.course)
+                enrollment = get_object_or_404(
+                    enrollments.select_related("student", "student__user"), id=row["enrollment"]
+                )
                 results.append(save_assessment_result(
                     assessment=assessment,
                     enrollment=enrollment,
@@ -710,10 +726,10 @@ class DashboardViewSet(viewsets.ViewSet):
         today = timezone.localdate()
         return Response({
             "todays_classes": list(Classes.objects.filter(tenant=request.user.tenant, teachers=teacher).values("id", "name", "start_time", "end_time")),
-            "todays_attendance": Attendance.objects.filter(tenant=request.user.tenant, class_fk__teachers=teacher, date=today).count(),
+            "todays_attendance": Attendance.objects.filter(active_student_q("student"), tenant=request.user.tenant, class_fk__teachers=teacher, date=today).count(),
             "pending_assessments": Assessment.objects.filter(tenant=request.user.tenant, teacher=teacher, status__in=[Assessment.Status.DRAFT, Assessment.Status.SCHEDULED]).count(),
             "upcoming_exams": list(Assessment.objects.filter(tenant=request.user.tenant, teacher=teacher, assessment_date__gte=today).values("id", "title", "assessment_date", "assessment_type")[:10]),
-            "student_performance": list(AssessmentResult.objects.filter(tenant=request.user.tenant, assessment__teacher=teacher).values("assessment__title").annotate(avg_percentage=Sum("percentage") / Count("id"))[:10]),
+            "student_performance": list(AssessmentResult.objects.filter(active_student_q("student"), tenant=request.user.tenant, assessment__teacher=teacher).values("assessment__title").annotate(avg_percentage=Sum("percentage") / Count("id"))[:10]),
             "recent_payments": list(Payment.objects.filter(tenant=request.user.tenant).values("receipt_number", "amount_paid", "payment_date", "invoice__student__name")[:10]),
         })
 

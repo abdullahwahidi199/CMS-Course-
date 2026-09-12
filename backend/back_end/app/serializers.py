@@ -7,6 +7,7 @@ from .models import Assignment,PromotionHistory,Submission,Tenant
 from .services.student_service import create_student, update_student
 from .services.teacher_service import create_teacher, update_teacher
 from .shamsi import CalendarModelSerializer, ShamsiDateField, tenant_calendar_settings
+from .student_eligibility import active_enrollment_q, active_student_q, is_active_student
 
 
 
@@ -214,6 +215,11 @@ class MarksSerializer(CalendarModelSerializer):
         model=Marks
         fields='__all__'
 
+    def validate_student(self, student):
+        if not is_active_student(student):
+            raise serializers.ValidationError("Marks can only be recorded for active students.")
+        return student
+
 
 
 
@@ -224,14 +230,23 @@ class SubmissionSerializer(CalendarModelSerializer):
         model = Submission
         fields = "__all__"
 
+    def validate_student(self, student):
+        if not is_active_student(student):
+            raise serializers.ValidationError("Assignments can only be graded for active students.")
+        return student
+
 class AssignmentSerializer(CalendarModelSerializer):
     calendar_module = "assessments"
-    submissions = SubmissionSerializer(many=True, read_only=True)
+    submissions = serializers.SerializerMethodField()
 
     class Meta:
         model = Assignment
         fields = "__all__"
         read_only_fields = ("created_at", "created_by")
+
+    def get_submissions(self, obj):
+        submissions = obj.submissions.filter(active_student_q("student"))
+        return SubmissionSerializer(submissions, many=True, context=self.context).data
 
 class secondClassMiniSerializer(CalendarModelSerializer):
     class Meta:
@@ -297,7 +312,7 @@ class ClassesListSerializer(CalendarModelSerializer):
         return getattr(obj, "teachers_total", None) if getattr(obj, "teachers_total", None) is not None else obj.teachers.count()
 
     def get_student_count(self, obj):
-        return getattr(obj, "active_student_count", None) if getattr(obj, "active_student_count", None) is not None else obj.enrollments.filter(status=Enrollment.Status.ACTIVE).count()
+        return getattr(obj, "active_student_count", None) if getattr(obj, "active_student_count", None) is not None else obj.enrollments.filter(active_enrollment_q()).count()
 
 
 class EnrollmentSerializer(CalendarModelSerializer):
@@ -310,6 +325,11 @@ class EnrollmentSerializer(CalendarModelSerializer):
         model = Enrollment
         fields = "__all__"
         read_only_fields = ["tenant", "created_by", "created_at", "updated_at"]
+
+    def validate_student(self, student):
+        if not is_active_student(student):
+            raise serializers.ValidationError("Only active students can be enrolled in a class.")
+        return student
 
 
 class PromotionHistorySerializer(CalendarModelSerializer):
@@ -384,10 +404,10 @@ class StudentsSerializer(CalendarModelSerializer):
         read_only_fields = ["name", "role_number", "student_number", "student_number_display", "enrollment_date", "is_archived"]
 
     def get_current_enrollments(self, obj):
-        return EnrollmentSerializer(obj.enrollments.filter(status=Enrollment.Status.ACTIVE), many=True).data
+        return EnrollmentSerializer(obj.enrollments.filter(active_enrollment_q()), many=True).data
 
     def get_previous_enrollments(self, obj):
-        return EnrollmentSerializer(obj.enrollments.exclude(status=Enrollment.Status.ACTIVE), many=True).data
+        return EnrollmentSerializer(obj.enrollments.exclude(active_enrollment_q()), many=True).data
 
     def get_billing_total(self, obj):
         return getattr(obj, "billing_total", 0) or 0
@@ -480,7 +500,7 @@ class StudentsListSerializer(CalendarModelSerializer):
     def get_current_enrollments(self, obj):
         enrollments = getattr(obj, "active_enrollments", None)
         if enrollments is None:
-            enrollments = obj.enrollments.filter(status=Enrollment.Status.ACTIVE).select_related("course", "batch")
+            enrollments = obj.enrollments.filter(active_enrollment_q()).select_related("course", "batch")
         return [
             {
                 "id": enrollment.id,
@@ -580,7 +600,7 @@ class UserSerializer(CalendarModelSerializer):
 
 class ClassesSerializer(CalendarModelSerializer):
     calendar_module = "classes"
-    enrollments=EnrollmentSerializer(many=True, read_only=True)
+    enrollments=serializers.SerializerMethodField()
     roomOfClass = serializers.PrimaryKeyRelatedField(
         queryset=RoomOfClass.objects.all(), required=False, allow_null=True
     )
@@ -607,8 +627,10 @@ class ClassesSerializer(CalendarModelSerializer):
         
     def get_teachers_count(self, obj):
         return obj.teachers.count()
+    def get_enrollments(self, obj):
+        return EnrollmentSerializer(obj.enrollments.filter(active_enrollment_q()), many=True, context=self.context).data
     def get_student_count(self, obj):
-        return obj.enrollments.filter(status=Enrollment.Status.ACTIVE).count()
+        return obj.enrollments.filter(active_enrollment_q()).count()
 
 
 class CourseSerializer(CalendarModelSerializer):
@@ -644,7 +666,7 @@ class CourseSerializer(CalendarModelSerializer):
         return obj.batches.count()
 
     def get_active_student_count(self, obj):
-        return Enrollment.objects.filter(course=obj, status=Enrollment.Status.ACTIVE).count()
+        return Enrollment.objects.filter(active_enrollment_q(), course=obj).count()
 
     def get_total_revenue(self, obj):
         from .models import Invoice
