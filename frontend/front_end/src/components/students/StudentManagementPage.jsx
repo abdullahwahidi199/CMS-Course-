@@ -755,8 +755,16 @@ export default function StudentManagementPage() {
   }, [fetchStudents, filters]);
 
   const lifecycle = async (student, action) => {
+    if (
+      action === "deactivate" &&
+      !window.confirm(`Are you sure you want to deactivate ${student.name}?`)
+    ) {
+      return;
+    }
+
     setMessage("");
-    await instance.post(`/students/${student.id}/${action}/`);
+    const endpointAction = action === "activate" ? "restore" : action;
+    await instance.post(`/students/${student.id}/${endpointAction}/`);
     setMessage(`Student ${action} complete.`);
     await fetchStudents();
   };
@@ -1167,7 +1175,11 @@ export default function StudentManagementPage() {
             icon: Archive,
           },
           { label: "Restore", onClick: () => lifecycle(row, "restore") },
-          { label: "Deactivate", onClick: () => lifecycle(row, "deactivate") },
+          {
+            label: row.is_active ? "Deactivate" : "Activate",
+            onClick: () =>
+              lifecycle(row, row.is_active ? "deactivate" : "activate"),
+          },
         ]}
         calendarModule="students"
       />

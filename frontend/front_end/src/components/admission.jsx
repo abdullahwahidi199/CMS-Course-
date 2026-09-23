@@ -171,7 +171,15 @@ export default function Admission() {
   };
 
   const lifecycle = async (student, action) => {
-    await instance.post(`/students/${student.id}/${action}/`);
+    if (
+      action === "deactivate" &&
+      !window.confirm(`Are you sure you want to deactivate ${student.name}?`)
+    ) {
+      return;
+    }
+
+    const endpointAction = action === "activate" ? "restore" : action;
+    await instance.post(`/students/${student.id}/${endpointAction}/`);
     setMessage(`Student ${action} complete.`);
     await fetchData();
   };
@@ -483,7 +491,11 @@ export default function Admission() {
             onClick: () => lifecycle(row, "archive"),
           },
           { label: "Restore", onClick: () => lifecycle(row, "restore") },
-          { label: "Deactivate", onClick: () => lifecycle(row, "deactivate") },
+          {
+            label: row.is_active ? "Deactivate" : "Activate",
+            onClick: () =>
+              lifecycle(row, row.is_active ? "deactivate" : "activate"),
+          },
         ]}
       />
     </div>
