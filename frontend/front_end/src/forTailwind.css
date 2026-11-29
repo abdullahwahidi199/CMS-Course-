@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  button:enabled:not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  input:is([type="button"], [type="submit"], [type="reset"]):enabled,
+  summary {
+    cursor: pointer;
+  }
+
+  /* Compact rem-based text and spacing while preserving mobile and print sizing. */
+  @media screen and (min-width: 64rem) {
+    html {
+      font-size: 80%;
+    }
+  }
+}

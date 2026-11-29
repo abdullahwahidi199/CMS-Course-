@@ -42,6 +42,8 @@ ACTION_PERMISSIONS = {
     "bulk_results": "grade",
     "bulk_upload": "grade",
     "dashboard": "view",
+    "workspace_options": "view",
+    "report": "view",
     "open": "create",
     "mark": "mark",
     "approve": "approve",
@@ -49,6 +51,9 @@ ACTION_PERMISSIONS = {
     "publish": "publish",
     "unpublish": "publish",
     "close": "update",
+    "complete": "update",
+    "drop": "update",
+    "transfer": "update",
     "archive": "update",
     "duplicate": "create",
     "generate_monthly": "create",
@@ -114,6 +119,8 @@ class HasRBACPermission(BasePermission):
         module = RESOURCE_MODULES.get(resource, resource)
         method = getattr(request, "method", "").lower()
         permission_action = ACTION_METHOD_PERMISSIONS.get(action, {}).get(method) or ACTION_PERMISSIONS.get(action)
+        if resource == "payments" and action == "create":
+            permission_action = "collect_payment"
         if not module or not permission_action:
             return False
         return can(request.user, f"{module}.{permission_action}")

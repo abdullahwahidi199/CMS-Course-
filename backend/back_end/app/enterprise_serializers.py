@@ -83,10 +83,23 @@ class AssessmentResultSerializer(CalendarModelSerializer):
         assessment = attrs.get("assessment") or getattr(self.instance, "assessment", None)
         enrollment = attrs.get("enrollment") or getattr(self.instance, "enrollment", None)
         marks = attrs.get("marks_obtained", getattr(self.instance, "marks_obtained", None))
+        if not enrollment:
+            raise serializers.ValidationError({"enrollment": "Select the student's batch enrollment."})
+        if self.instance and (("assessment" in attrs and attrs["assessment"] != self.instance.assessment) or ("enrollment" in attrs and attrs["enrollment"] != self.instance.enrollment)):
+            raise serializers.ValidationError("Existing results cannot be moved to another assessment or enrollment.")
+        if marks is not None and Decimal(str(marks)) < 0:
+            raise serializers.ValidationError({"marks_obtained": "Marks cannot be negative."})
         if assessment and marks is not None and Decimal(str(marks)) > assessment.maximum_marks:
             raise serializers.ValidationError({"marks_obtained": "Marks cannot exceed assessment maximum marks."})
         if assessment and enrollment and assessment.batch_id and enrollment.batch_id != assessment.batch_id:
             raise serializers.ValidationError({"enrollment": "Enrollment does not belong to this assessment batch."})
+        if assessment and enrollment and (assessment.tenant_id != enrollment.tenant_id or (assessment.course_id and assessment.course_id != enrollment.course_id)):
+            raise serializers.ValidationError({"enrollment": "Enrollment must belong to the assessment course and institution."})
+        request = self.context.get("request")
+        if request and assessment and assessment.tenant_id != request.user.tenant_id:
+            raise serializers.ValidationError({"assessment": "Select an assessment belonging to this institution."})
+        if request and assessment and request.user.role_id and request.user.role.slug == "teacher" and assessment.teacher_id != getattr(getattr(request.user, "teacher_profile", None), "pk", None):
+            raise serializers.ValidationError({"assessment": "You are not assigned to this assessment."})
         if enrollment and not is_active_enrollment(enrollment):
             raise serializers.ValidationError({"enrollment": "Marks can only be recorded for an active student enrollment."})
         return attrs
@@ -167,7 +180,20 @@ class BulkAssessmentResultSerializer(serializers.Serializer):
         return value
 
 
-class FeePlanSerializer(CalendarModelSerializer):
+class BillingTenantRelationsMixin:
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request is not None:
+            tenant_id = getattr(request.user, "tenant_id", None)
+            for name in ("course", "batch", "student", "enrollment", "fee_plan", "invoice"):
+                field = fields.get(name)
+                if field is not None and getattr(field, "queryset", None) is not None:
+                    field.queryset = field.queryset.filter(tenant_id=tenant_id)
+        return fields
+
+
+class FeePlanSerializer(BillingTenantRelationsMixin, CalendarModelSerializer):
     calendar_module = "fees"
     course_name = serializers.CharField(source="course.name", read_only=True)
     batch_name = serializers.CharField(source="batch.name", read_only=True)
@@ -198,7 +224,7 @@ class FeePlanSerializer(CalendarModelSerializer):
         return attrs
 
 
-class EnrollmentBillingProfileSerializer(CalendarModelSerializer):
+class EnrollmentBillingProfileSerializer(BillingTenantRelationsMixin, CalendarModelSerializer):
     calendar_module = "fees"
     student_name = serializers.CharField(source="enrollment.student.name", read_only=True)
     course_name = serializers.CharField(source="enrollment.course.name", read_only=True)
@@ -227,7 +253,7 @@ class BlankAsZeroDecimalField(serializers.DecimalField):
         return super().to_internal_value(data)
 
 
-class PaymentSerializer(CalendarModelSerializer):
+class PaymentSerializer(BillingTenantRelationsMixin, CalendarModelSerializer):
     calendar_module = "fees"
     invoice_number = serializers.CharField(source="invoice.invoice_number", read_only=True)
     student_name = serializers.CharField(source="invoice.student.name", read_only=True)
@@ -237,11 +263,12 @@ class PaymentSerializer(CalendarModelSerializer):
     invoice_balance = serializers.DecimalField(source="invoice.balance", max_digits=10, decimal_places=2, read_only=True)
     discount_amount = BlankAsZeroDecimalField(max_digits=10, decimal_places=2, required=False, write_only=True, default=Decimal("0.00"))
     discount_notes = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    idempotency_key = serializers.UUIDField(required=False, allow_null=True, write_only=True)
 
     class Meta:
         model = Payment
         fields = "__all__"
-        read_only_fields = ["tenant", "created_by", "receipt_number", "received_by", "created_at", "updated_at"]
+        read_only_fields = ["tenant", "created_by", "receipt_number", "received_by", "created_at", "updated_at", "student", "enrollment", "amount", "request_fingerprint"]
 
     def validate_amount_paid(self, value):
         if value <= 0:
@@ -253,6 +280,15 @@ class PaymentSerializer(CalendarModelSerializer):
         amount = attrs.get("amount_paid", getattr(self.instance, "amount_paid", None))
         discount = attrs.get("discount_amount", Decimal("0.00"))
         if invoice and amount is not None:
+            key = attrs.get("idempotency_key")
+            if key:
+                previous = Payment.objects.filter(tenant=invoice.tenant, idempotency_key=key).first()
+                if previous:
+                    from .services.billing_service import payment_fingerprint
+                    fingerprint = payment_fingerprint(invoice=invoice, amount_paid=amount, payment_method=attrs.get("payment_method"), discount_amount=discount, notes=attrs.get("notes", ""), reference_number=attrs.get("reference_number", ""), discount_notes=attrs.get("discount_notes", ""))
+                    if fingerprint != previous.request_fingerprint:
+                        raise serializers.ValidationError({"idempotency_key": "This request identifier has already been used for different payment details."})
+                    return attrs
             if invoice.status == Invoice.Status.CANCELLED:
                 raise serializers.ValidationError({"invoice": "Payments cannot be recorded against a cancelled invoice."})
             if Decimal(str(discount or 0)) < 0:
@@ -265,7 +301,7 @@ class PaymentSerializer(CalendarModelSerializer):
         return attrs
 
 
-class InvoiceSerializer(CalendarModelSerializer):
+class InvoiceSerializer(BillingTenantRelationsMixin, CalendarModelSerializer):
     calendar_module = "invoices"
     student_name = serializers.CharField(source="student.name", read_only=True)
     student_role_number = serializers.CharField(source="student.role_number", read_only=True)
@@ -274,6 +310,7 @@ class InvoiceSerializer(CalendarModelSerializer):
     course_name = serializers.CharField(source="course.name", read_only=True)
     batch_name = serializers.CharField(source="batch.name", read_only=True)
     enrollment_label = serializers.SerializerMethodField()
+    period_label = serializers.SerializerMethodField()
     payments = PaymentSerializer(many=True, read_only=True)
 
     class Meta:
@@ -288,6 +325,11 @@ class InvoiceSerializer(CalendarModelSerializer):
             "batch",
             "billing_month",
             "billing_year",
+            "period_calendar",
+            "period_start",
+            "period_end",
+            "final_amount",
+            "status",
             "monthly_fee",
             "total_amount",
             "paid_amount",
@@ -303,11 +345,17 @@ class InvoiceSerializer(CalendarModelSerializer):
         discount = attrs.get("discount", getattr(self.instance, "discount", 0))
         if month and not 1 <= int(month) <= 12:
             raise serializers.ValidationError({"month": "Month must be between 1 and 12."})
-        if year and int(year) < 2000:
-            raise serializers.ValidationError({"year": "Year is invalid."})
+        if month is not None and year is not None:
+            from .services.billing_service import validate_period
+            try:
+                validate_period(month, year, self._calendar_type())
+            except ValueError as exc:
+                raise serializers.ValidationError({"year": str(exc)}) from exc
         if Decimal(str(amount or 0)) < 0 or Decimal(str(discount or 0)) < 0:
             raise serializers.ValidationError("Invoice amounts cannot be negative.")
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
+        if self.instance is None and enrollment is None:
+            raise serializers.ValidationError({"enrollment": "An enrollment is required for an invoice."})
         if self.instance is None and enrollment and not is_active_enrollment(enrollment):
             raise serializers.ValidationError({"enrollment": "Invoices can only be created for an active student enrollment."})
         if enrollment:
@@ -318,6 +366,10 @@ class InvoiceSerializer(CalendarModelSerializer):
             attrs["billing_year"] = year
         return attrs
 
+    def get_period_label(self, obj):
+        calendar = obj.period_calendar or (CALENDAR_SHAMSI if obj.billing_year <= 1700 else CALENDAR_GREGORIAN)
+        return f"{obj.billing_month}/{obj.billing_year} ({'Shamsi' if calendar == CALENDAR_SHAMSI else 'Gregorian'})"
+
     def get_enrollment_label(self, obj):
         if not obj.enrollment_id:
             return ""
@@ -327,6 +379,15 @@ class InvoiceSerializer(CalendarModelSerializer):
 
 
 class GenerateInvoicesSerializer(serializers.Serializer):
+    period_calendar = serializers.ChoiceField(choices=[CALENDAR_GREGORIAN, CALENDAR_SHAMSI], required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        tenant = getattr(getattr(request, "user", None), "tenant", None)
+        if get_module_calendar(tenant, "invoices") == CALENDAR_GREGORIAN:
+            self.fields["due_date"] = serializers.DateField(required=False, allow_null=True)
+
     month = serializers.IntegerField(min_value=1, max_value=12)
     year = serializers.IntegerField(min_value=1200)
     due_date = ShamsiDateField(required=False, allow_null=True)
@@ -347,8 +408,10 @@ class GenerateInvoicesSerializer(serializers.Serializer):
         if attrs.get("enrollment") and not is_active_enrollment(attrs["enrollment"]):
             raise serializers.ValidationError({"enrollment": "Invoices can only be generated for active student enrollments."})
         calendar_type = get_module_calendar(getattr(getattr(request, "user", None), "tenant", None), "invoices")
+        if attrs.get("period_calendar") and attrs["period_calendar"] != calendar_type:
+            raise serializers.ValidationError({"period_calendar": "The billing calendar has changed. Reload the page before generating invoices."})
         year = int(attrs.get("year"))
-        if calendar_type == CALENDAR_GREGORIAN and year < 2000:
+        if calendar_type == CALENDAR_GREGORIAN and not 2000 <= year <= 9998:
             raise serializers.ValidationError({"year": "Gregorian invoice year must be 2000 or later."})
         if calendar_type == CALENDAR_SHAMSI and not 1200 <= year <= 1700:
             raise serializers.ValidationError({"year": "Shamsi invoice year must be between 1200 and 1700."})

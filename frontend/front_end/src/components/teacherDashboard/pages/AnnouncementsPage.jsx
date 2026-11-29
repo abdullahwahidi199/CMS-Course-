@@ -1,3 +1,4 @@
+import CreateFormSection from "../../shared/CreateFormSection";
 import { useMemo, useState } from "react";
 import { CalendarDays, Megaphone, Plus } from "lucide-react";
 import instance from "../../../api/axiosInstance";
@@ -12,6 +13,7 @@ export default function TeacherAnnouncementsPage() {
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({ title: "", discription: "", date: todayValue(), image: null });
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
   const rows = normalizeList(announcements.data).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
@@ -32,6 +34,7 @@ export default function TeacherAnnouncementsPage() {
       });
       await instance.post("/events/", payload);
       setForm({ title: "", discription: "", date: todayValue(), image: null });
+      setCreateOpen(false);
       setToast({ message: "Announcement created." });
       await announcements.refetch();
     } catch (err) {
@@ -54,8 +57,8 @@ export default function TeacherAnnouncementsPage() {
             <StatTile icon={Plus} label="Visible" value={visible.length} helper="After search" tone="amber" />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
-            <Panel title="Create Announcement">
+          <div className="space-y-5">
+            <CreateFormSection label={"New announcement"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><Panel title="Create Announcement">
               <form onSubmit={createAnnouncement} className="grid gap-3">
                 <input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 <textarea required className={inputClass()} rows={4} placeholder="Announcement body" value={form.discription} onChange={(event) => setForm({ ...form, discription: event.target.value })} />
@@ -63,7 +66,7 @@ export default function TeacherAnnouncementsPage() {
                 <input type="file" className={inputClass()} accept="image/*" onChange={(event) => setForm({ ...form, image: event.target.files?.[0] || null })} />
                 <button className={buttonClass()} disabled={saving}><Plus size={16} /> Publish Announcement</button>
               </form>
-            </Panel>
+            </Panel></CreateFormSection>
 
             <Panel title="Announcement Feed" description="Search current and past updates.">
               <div className="mb-4">

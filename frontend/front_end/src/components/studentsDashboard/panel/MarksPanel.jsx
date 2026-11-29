@@ -21,6 +21,7 @@ export default function MarksPanel() {
         columns={[
           { key: "assessment", label: "Assessment" },
           { key: "course", label: "Course" },
+          { key: "batch", label: "Batch" },
           { key: "marks_obtained", label: "Marks" },
           { key: "maximum_marks", label: "Max" },
           { key: "percentage", label: "%" },

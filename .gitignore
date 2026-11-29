@@ -3,6 +3,7 @@ mobile-app-clean/
 
 # Root node modules (VERY IMPORTANT)
 node_modules/
+asanlink-edu-brand/
 
 # Python / Django
 __pycache__/
@@ -11,6 +12,9 @@ venv/
 env/
 *.sqlite3
 .env
+.env.*
+!.env.example
+!.env.*.example
 
 # Django
 media/

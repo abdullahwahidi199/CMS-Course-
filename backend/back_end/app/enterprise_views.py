@@ -2,7 +2,7 @@ import csv
 from html import escape
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import DateField, DateTimeField
 from django.db.models import Avg, Count, F, Q, Sum
 from django.db.models.deletion import ProtectedError
@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.db.models.functions import TruncMonth
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -43,7 +43,7 @@ from .enterprise_services import (
     refresh_stationery_status,
     save_assessment_result,
 )
-from .services.billing_service import apply_invoice_discount, cancel_invoice, waive_invoice_balance
+from .services.billing_service import apply_invoice_discount, billing_period_for_date, cancel_invoice, create_manual_invoice, period_start_date, waive_invoice_balance
 from .services.notification_service import ensure_notification_backlog
 from .models import (
     Assessment,
@@ -65,6 +65,19 @@ from .models import (
 )
 from .shamsi import convert_query_date, convert_rows_dates, format_calendar_date, get_module_calendar
 from .student_eligibility import active_enrollment_q, active_student_q
+
+
+class BillingConflict(APIException):
+    status_code = 409
+    default_detail = "Another billing request is being processed. Refresh and retry the same request."
+
+
+class BillingWriteConflictMixin:
+    def create(self, request, *args, **kwargs):
+        try:
+            return super().create(request, *args, **kwargs)
+        except (IntegrityError, OperationalError) as exc:
+            raise BillingConflict() from exc
 
 
 class TenantScopedViewSet(viewsets.ModelViewSet):
@@ -244,7 +257,11 @@ class AssessmentViewSet(TenantScopedViewSet):
         if role_slug == "teacher" and hasattr(user, "teacher_profile"):
             queryset = queryset.filter(teacher=user.teacher_profile)
         if role_slug == "student" and hasattr(user, "student_profile"):
-            queryset = queryset.filter(batch__enrollments__student=user.student_profile, status=Assessment.Status.PUBLISHED).distinct()
+            enrollments = Enrollment.objects.filter(active_enrollment_q(), student=user.student_profile)
+            queryset = queryset.filter(
+                Q(batch__enrollments__in=enrollments) | Q(batch__isnull=True, course__enrollments__in=enrollments) | Q(results__student=user.student_profile),
+                status=Assessment.Status.PUBLISHED,
+            ).distinct()
         return queryset
 
     @action(detail=True, methods=["post"])
@@ -326,7 +343,7 @@ class AssessmentResultViewSet(TenantScopedViewSet):
         user = self.request.user
         role_slug = user.role.slug if user.role_id else ""
         if role_slug == "student" and hasattr(user, "student_profile"):
-            queryset = queryset.filter(student=user.student_profile)
+            queryset = queryset.filter(student=user.student_profile, assessment__status=Assessment.Status.PUBLISHED)
         if role_slug == "teacher" and hasattr(user, "teacher_profile"):
             queryset = queryset.filter(assessment__teacher=user.teacher_profile)
         return queryset
@@ -403,7 +420,8 @@ class EnrollmentBillingProfileViewSet(TenantScopedViewSet):
     filter_fields = ["enrollment", "fee_plan", "billing_status", "discount_type"]
 
 
-class InvoiceViewSet(TenantScopedViewSet):
+class InvoiceViewSet(BillingWriteConflictMixin, TenantScopedViewSet):
+    http_method_names = ["get", "post", "delete", "head", "options"]
     rbac_resource = "invoices"
     serializer_class = InvoiceSerializer
     queryset = Invoice.objects.select_related("tenant", "enrollment", "student", "course", "batch", "created_by").prefetch_related("payments")
@@ -433,32 +451,28 @@ class InvoiceViewSet(TenantScopedViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        amount = serializer.validated_data["amount"]
-        discount = serializer.validated_data.get("discount") or Decimal("0")
-        previous = serializer.validated_data.get("previous_balance") or Decimal("0")
-        late_fee = serializer.validated_data.get("late_fee") or Decimal("0")
-        final = amount - discount + previous + late_fee
-        serializer.save(
-            tenant=self.get_tenant(),
-            created_by=self.request.user,
-            monthly_fee=serializer.validated_data.get("monthly_fee") or amount,
-            total_amount=final,
-            final_amount=final,
-            balance=final,
-            billing_month=serializer.validated_data.get("billing_month") or serializer.validated_data.get("month"),
-            billing_year=serializer.validated_data.get("billing_year") or serializer.validated_data.get("year"),
-            invoice_number=f"INV-MANUAL-{timezone.now():%Y%m%d%H%M%S%f}",
-        )
+        values = serializer.validated_data
+        try:
+            serializer.instance = create_manual_invoice(
+                tenant=self.get_tenant(), enrollment=values["enrollment"], month=values["month"], year=values["year"],
+                amount=values["amount"], discount=values.get("discount", 0), previous_balance=values.get("previous_balance", 0),
+                late_fee=values.get("late_fee", 0), due_date=values["due_date"], user=self.request.user,
+            )
+        except ValueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        except (IntegrityError, OperationalError) as exc:
+            raise BillingConflict() from exc
 
     @action(detail=False, methods=["post"], url_path="generate-monthly")
     def generate_monthly(self, request):
-        serializer = GenerateInvoicesSerializer(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
-        invoices = generate_monthly_invoices(
-            tenant=request.user.tenant,
-            user=request.user,
-            **serializer.validated_data,
-        )
+        try:
+            serializer = GenerateInvoicesSerializer(data=request.data, context={"request": request})
+            serializer.is_valid(raise_exception=True)
+            invoices = generate_monthly_invoices(tenant=request.user.tenant, user=request.user, **serializer.validated_data)
+        except ValueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        except (IntegrityError, OperationalError) as exc:
+            raise BillingConflict() from exc
         return Response(self.get_serializer(invoices, many=True).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
@@ -474,9 +488,16 @@ class InvoiceViewSet(TenantScopedViewSet):
         invoice = waive_invoice_balance(invoice=self.get_object(), user=request.user, notes=request.data.get("notes", ""))
         return Response(self.get_serializer(invoice).data)
 
+    @staticmethod
+    def _safe_discount(**kwargs):
+        try:
+            return apply_invoice_discount(**kwargs)
+        except ValueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+
     @action(detail=True, methods=["post"], url_path="apply-discount")
     def apply_discount(self, request, pk=None):
-        invoice = apply_invoice_discount(
+        invoice = self._safe_discount(
             invoice=self.get_object(),
             amount=request.data.get("amount", 0),
             user=request.user,
@@ -486,7 +507,7 @@ class InvoiceViewSet(TenantScopedViewSet):
 
     @action(detail=True, methods=["post"], url_path="apply-scholarship")
     def apply_scholarship(self, request, pk=None):
-        invoice = apply_invoice_discount(
+        invoice = self._safe_discount(
             invoice=self.get_object(),
             amount=request.data.get("amount", 0),
             user=request.user,
@@ -516,9 +537,12 @@ class InvoiceViewSet(TenantScopedViewSet):
         queryset = self.get_queryset()
         payments = Payment.objects.filter(invoice__in=queryset)
         today = timezone.localdate()
-        month_start = today.replace(day=1)
+        month, year, _ = billing_period_for_date(request.user.tenant, today)
+        fee_month, fee_year, fee_calendar = billing_period_for_date(request.user.tenant, today, "fees")
+        month_start = period_start_date(fee_month, fee_year, fee_calendar)
+        queryset = queryset.exclude(status=Invoice.Status.CANCELLED)
         return Response({
-            "expected_monthly_revenue": queryset.filter(billing_year=today.year, billing_month=today.month).aggregate(total=Sum("final_amount"))["total"] or 0,
+            "expected_monthly_revenue": queryset.filter(billing_year=year, billing_month=month).aggregate(total=Sum("final_amount"))["total"] or 0,
             "collected_revenue": payments.aggregate(total=Sum("amount_paid"))["total"] or 0,
             "discounts_given": queryset.exclude(status=Invoice.Status.CANCELLED).aggregate(total=Sum("discount"))["total"] or 0,
             "outstanding_revenue": queryset.exclude(status=Invoice.Status.CANCELLED).aggregate(total=Sum("balance"))["total"] or 0,
@@ -530,7 +554,8 @@ class InvoiceViewSet(TenantScopedViewSet):
         })
 
 
-class PaymentViewSet(TenantScopedViewSet):
+class PaymentViewSet(BillingWriteConflictMixin, TenantScopedViewSet):
+    http_method_names = ["get", "post", "delete", "head", "options"]
     rbac_resource = "payments"
     serializer_class = PaymentSerializer
     queryset = Payment.objects.select_related("tenant", "invoice", "student", "enrollment", "enrollment__course", "enrollment__batch", "received_by")
@@ -555,12 +580,15 @@ class PaymentViewSet(TenantScopedViewSet):
                 reference_number=serializer.validated_data.get("reference_number", ""),
                 discount_amount=serializer.validated_data.get("discount_amount", 0),
                 discount_notes=serializer.validated_data.get("discount_notes", ""),
+                idempotency_key=serializer.validated_data.get("idempotency_key"),
                 received_by=self.request.user,
             )
         except ValueError as exc:
             from rest_framework import serializers
 
             raise serializers.ValidationError({"detail": str(exc)}) from exc
+        except (IntegrityError, OperationalError) as exc:
+            raise BillingConflict() from exc
         serializer.instance = payment
 
     @action(detail=True, methods=["post"])
@@ -726,7 +754,7 @@ class DashboardViewSet(viewsets.ViewSet):
         today = timezone.localdate()
         return Response({
             "todays_classes": list(Classes.objects.filter(tenant=request.user.tenant, teachers=teacher).values("id", "name", "start_time", "end_time")),
-            "todays_attendance": Attendance.objects.filter(active_student_q("student"), tenant=request.user.tenant, class_fk__teachers=teacher, date=today).count(),
+            "todays_attendance": Attendance.objects.filter(active_student_q("student"), is_marked=True, tenant=request.user.tenant, class_fk__teachers=teacher, date=today).count(),
             "pending_assessments": Assessment.objects.filter(tenant=request.user.tenant, teacher=teacher, status__in=[Assessment.Status.DRAFT, Assessment.Status.SCHEDULED]).count(),
             "upcoming_exams": list(Assessment.objects.filter(tenant=request.user.tenant, teacher=teacher, assessment_date__gte=today).values("id", "title", "assessment_date", "assessment_type")[:10]),
             "student_performance": list(AssessmentResult.objects.filter(active_student_q("student"), tenant=request.user.tenant, assessment__teacher=teacher).values("assessment__title").annotate(avg_percentage=Sum("percentage") / Count("id"))[:10]),
@@ -736,14 +764,14 @@ class DashboardViewSet(viewsets.ViewSet):
     @action(detail=False, methods=["get"])
     def student(self, request):
         student = getattr(request.user, "student_profile", None)
-        total_attendance = Attendance.objects.filter(student=student).count()
-        present = Attendance.objects.filter(student=student, is_present=True).count()
-        active_enrollments = Enrollment.objects.filter(student=student, status=Enrollment.Status.ACTIVE) if student else Enrollment.objects.none()
+        total_attendance = Attendance.objects.filter(is_marked=True, student=student).count()
+        present = Attendance.objects.filter(is_marked=True, student=student, is_present=True).count()
+        active_enrollments = Enrollment.objects.filter(active_enrollment_q(), student=student) if student else Enrollment.objects.none()
         return Response({
             "attendance_percentage": round((present / total_attendance) * 100, 2) if total_attendance else 0,
             "fees": InvoiceSerializer(Invoice.objects.filter(student=student).order_by("-year", "-month")[:5], many=True).data,
             "current_enrollments": list(active_enrollments.values("id", "course__name", "batch__name", "status", "enrollment_date")),
-            "upcoming_exams": list(Assessment.objects.filter(batch__enrollments__in=active_enrollments, assessment_date__gte=timezone.localdate()).values("id", "title", "assessment_date", "assessment_type", "course__name", "batch__name")[:10]) if student else [],
+            "upcoming_exams": list(Assessment.objects.filter(Q(batch__enrollments__in=active_enrollments) | Q(batch__isnull=True, course__enrollments__in=active_enrollments), status__in=[Assessment.Status.SCHEDULED, Assessment.Status.PUBLISHED], assessment_date__gte=timezone.localdate()).distinct().values("id", "title", "assessment_date", "assessment_type", "course__name", "batch__name")[:10]) if student else [],
             "assessment_results": AssessmentResultSerializer(AssessmentResult.objects.filter(student=student).order_by("-submitted_at")[:10], many=True).data,
             "payment_history": PaymentSerializer(Payment.objects.filter(invoice__student=student).order_by("-payment_date")[:10], many=True).data,
         })

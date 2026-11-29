@@ -1,0 +1,56 @@
+# Reference file only. Not installed or loaded by this task.
+# Replace __APP_ROOT__ with the existing absolute VPS checkout path.
+# Bootstrap HTTP first; then let Certbot add HTTPS for BOTH server names.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name edu.asanlink.com courses.asanlink.com;
+
+    root __APP_ROOT__/frontend/front_end/dist;
+    index index.html;
+    client_max_body_size 20m;
+
+    location = /api { return 308 /api/; }
+    location = /admin { return 308 /admin/; }
+
+    # React's existing admin portal overlaps Django's /admin/ URL prefix.
+    # Keep these routes in the SPA, including direct links and refreshes.
+    location = /admin/dashboard {
+        try_files $uri /index.html;
+    }
+    location ^~ /admin/dashboard/ {
+        try_files $uri /index.html;
+    }
+
+    location ^~ /api/ {
+        proxy_pass http://127.0.0.1:8002;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # There is one trusted proxy. Overwrite client-supplied forwarding headers.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Host "";
+    }
+    # Django's built-in admin remains available outside /admin/dashboard/.
+    location /admin/ {
+        proxy_pass http://127.0.0.1:8002;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Host "";
+    }
+    location ^~ /static/ {
+        alias __APP_ROOT__/backend/back_end/staticfiles/;
+    }
+    location ^~ /media/ {
+        alias __APP_ROOT__/backend/back_end/media/;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location ^~ /assets/ {
+        try_files $uri =404;
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -1,38 +1,56 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Pencil, Trash2, Save, XCircle } from "lucide-react";
 import instance from "../api/axiosInstance";
+import TeacherAssignmentPicker from "./academic/TeacherAssignmentPicker";
+import ToastMessage from "./shared/ToastMessage.jsx";
+import { formatApiError } from "../utils/apiErrors";
+import CalendarDatePicker from "./shared/CalendarDatePicker";
+import { useCalendar } from "../hooks/useCalendar";
+import { parseDate } from "../utils/calendar";
 
 function IndividaulClass() {
   const { id } = useParams();
+  const calendar = useCalendar("batches");
   const [cls, setClass] = useState(null);
   const navigate = useNavigate();
   const [editFormDisplay, setEditFormDisplay] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [rooms, setRooms] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const fetchClass = async () => {
+  const fetchClass = useCallback(async () => {
     try {
       const response = await instance.get(`/classes/${id}/`);
-      setClass(response.data);
+      setClass({
+        ...response.data,
+        startDate: parseDate(response.data.startDate, response.data.calendar_type || "gregorian"),
+        endDate: parseDate(response.data.endDate, response.data.calendar_type || "gregorian"),
+      });
+      setSelectedRoomId(response.data.roomOfClass || "");
     } catch (error) {
       console.error(error);
     }
-  };
+  }, [id]);
 
-  const fetchRooms = async () => {
+  const fetchRooms = useCallback(async () => {
     try {
       const response = await instance.get("/rooms/");
-      setRooms(response.data);
+      setRooms(Array.isArray(response.data) ? response.data : response.data.results || []);
     } catch (error) {
       console.error(error.message);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchClass();
     fetchRooms();
-  }, [id]);
+    instance.get("/teachers/").then((response) => {
+      setTeachers(Array.isArray(response.data) ? response.data : response.data.results || []);
+    }).catch((failure) => setError(formatApiError(failure, "Could not load teachers.")));
+  }, [fetchClass, fetchRooms]);
 
   const handleDelete = async () => {
     try {
@@ -51,6 +69,8 @@ function IndividaulClass() {
   };
 
   const updateClass = async () => {
+    setSaving(true);
+    setError("");
     const payload = {
       name: cls.name || "",
       subjects: cls.subjects || "",
@@ -66,7 +86,9 @@ function IndividaulClass() {
       await instance.patch(`/classes/${id}/`, payload);
       navigate(-1);
     } catch (error) {
-      console.error("Backend error:", error.response?.data || error.message);
+      setError(formatApiError(error, "Could not save batch."));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -74,7 +96,7 @@ function IndividaulClass() {
     <>
       <div className="ClassWholeContainer">
         {cls ? (
-          <div className="rounded shadow-lg p-15 flex flex-col">
+          <div className="rounded shadow-lg p-4 sm:p-5 flex flex-col">
             <div className="flex justify-between items-center">
               <div className="space-y-3 text-sm md:text-base">
                 <h2>Name</h2>
@@ -84,17 +106,17 @@ function IndividaulClass() {
                 <h2>Start time</h2>
                 <h2>End time</h2>
                 <h2>Room</h2>
+                <h2>Teachers</h2>
               </div>
               <div className="space-y-3 text-sm md:text-base">
                 <h2>{cls.name}</h2>
                 <h2>{cls.subjects}</h2>
-                <h2>{cls.startDate}</h2>
-                <h2>{cls.endDate}</h2>
+                <h2>{calendar.formatDate(cls.startDate)}</h2>
+                <h2>{calendar.formatDate(cls.endDate)}</h2>
                 <h2>{cls.start_time}</h2>
                 <h2>{cls.end_time}</h2>
-                {cls.roomOfClass_details && (
-                  <h2>{cls.roomOfClass_details.name}</h2>
-                )}
+                <h2>{cls.roomOfClass_details?.name || "No room assigned"}</h2>
+                <h2>{cls.teachers_details?.map((teacher) => teacher.full_name || teacher.name).join(", ") || "No teachers assigned"}</h2>
               </div>
             </div>
             <div className="inline-flex gap-2 space-x-4">
@@ -127,10 +149,11 @@ function IndividaulClass() {
         )}
         {editFormDisplay && (
           <div className="fixed bg-gray-300 inset-0 z-50 flex justify-center items-center">
-            <div className="space-y-6 bg-white p-6 rounded-2xl shadow-lg max-w-2xl border border-gray-200">
+            <div className="max-h-[90vh] w-full max-w-2xl space-y-6 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-lg">
               <h2 className="text-2xl font-bold text-center mb-4">
                 Edit Class
               </h2>
+              {error ? <ToastMessage message={error} type="error" /> : null}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col">
                   <label className="mb-1 text-sm font-medium text-gray-700">
@@ -162,26 +185,26 @@ function IndividaulClass() {
                   <label className="mb-1 text-sm font-medium text-gray-700">
                     Start date
                   </label>
-                  <input
+                  <CalendarDatePicker
+                    module="batches"
+                    locale="en"
+                    aria-label="Batch start date"
                     name="startDate"
-                    type="date"
-                    placeholder={cls.startDate}
                     value={cls.startDate || ""}
-                    onChange={handleChange}
-                    className="w-full p-2 border rounded-lg focus:ouline-none focus:ringe-2 focus:ring-blue-400"
+                    onChange={(value) => setClass((current) => ({ ...current, startDate: value }))}
                   />
                 </div>
                 <div className="flex flex-col ">
                   <label className="mb-1 text-sm font-medium text-gray-700">
                     End date
                   </label>
-                  <input
+                  <CalendarDatePicker
+                    module="batches"
+                    locale="en"
+                    aria-label="Batch end date"
                     name="endDate"
-                    type="date"
-                    placeholder={cls.endDate}
                     value={cls.endDate || ""}
-                    onChange={handleChange}
-                    className="w-full p-2 border rounded-lg focus:ouline-none focus:ringe-2 focus:ring-blue-400"
+                    onChange={(value) => setClass((current) => ({ ...current, endDate: value }))}
                   />
                 </div>
                 <div className="flex flex-col">
@@ -226,15 +249,22 @@ function IndividaulClass() {
                     ))}
                   </select>
                 </div>
+                <TeacherAssignmentPicker
+                  teachers={teachers}
+                  value={cls.teachers || []}
+                  onChange={(ids) => setClass((current) => ({ ...current, teachers: ids }))}
+                  disabled={saving}
+                />
               </div>
 
               <div className="inline-flex items-center gap-3">
                 <button
                   onClick={updateClass}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded shadow flex justify-between items-center transition-colors duration-200 gap-2"
+                  disabled={saving}
+                  className="disabled:opacity-60 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded shadow flex justify-between items-center transition-colors duration-200 gap-2"
                 >
                   <Save size={16} />
-                  Save
+                  {saving ? "Saving..." : "Save"}
                 </button>
                 <button
                   onClick={() => navigate(-1)}

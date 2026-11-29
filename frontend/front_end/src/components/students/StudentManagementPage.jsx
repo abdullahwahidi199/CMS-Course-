@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import ToastMessage from "../shared/ToastMessage.jsx";
+import { useToast, useToastState } from "../../hooks/useToast.js";
+import StudentDetailsDrawer from "./StudentDetailsDrawer";
+import BatchEnrollmentModal from "./BatchEnrollmentModal";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Archive,
   ArrowUpCircle,
+  BookOpen,
   Eye,
   Filter,
   Pencil,
@@ -17,7 +21,7 @@ import PageHeader from "../shared/PageHeader";
 import CalendarDatePicker from "../shared/CalendarDatePicker";
 import instance from "../../api/axiosInstance";
 import { formatApiError } from "../../utils/apiErrors";
-import { formatBatchLabel } from "../../utils/batchLabel";
+import { formatBatchLabel, formatStudentBatches } from "../../utils/batchLabel";
 
 const emptyDetail = {
   student: null,
@@ -60,10 +64,6 @@ function money(value) {
   return Number(value || 0).toFixed(2);
 }
 
-function currentEnrollment(student) {
-  return student?.current_enrollments?.[0] || null;
-}
-
 function inputClass() {
   return "w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none focus:border-cyan-600";
 }
@@ -74,371 +74,6 @@ function Field({ label, children }) {
       <span className="mb-1 block font-medium text-gray-700">{label}</span>
       {children}
     </label>
-  );
-}
-
-function Panel({ title, children }) {
-  return (
-    <section className="rounded-md border border-gray-100 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-gray-900">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function MiniTable({ columns, rows, empty = "No records." }) {
-  if (!rows?.length) return <p className="text-sm text-gray-500">{empty}</p>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-100 text-sm">
-        <thead className="bg-gray-50">
-          <tr>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                className="px-3 py-2 text-left font-semibold text-gray-600"
-              >
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100">
-          {rows.map((row, index) => (
-            <tr
-              key={row.id || row.invoice_number || row.receipt_number || index}
-            >
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  className="whitespace-nowrap px-3 py-2 text-gray-700"
-                >
-                  {column.render ? column.render(row) : row[column.key]}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function StudentDetailsDrawer({ detail, loading, error, onClose }) {
-  const student = detail.student;
-  const enrollments = [
-    ...(student?.current_enrollments || []),
-    ...(student?.previous_enrollments || []),
-  ];
-  const totalCharges = detail.invoices.reduce(
-    (total, row) => total + Number(row.final_amount || 0),
-    0,
-  );
-  const totalPaid = detail.invoices.reduce(
-    (total, row) => total + Number(row.paid_amount || 0),
-    0,
-  );
-  const totalDiscounts = detail.invoices.reduce(
-    (total, row) => total + Number(row.discount || 0),
-    0,
-  );
-  const outstanding = detail.invoices.reduce(
-    (total, row) => total + Number(row.balance || 0),
-    0,
-  );
-
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-gray-900/40">
-      <div className="h-full w-full max-w-6xl overflow-auto bg-gray-50 p-5 shadow-xl">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900">
-              {student?.name || "Student Details"}
-            </h2>
-            <p className="text-sm text-gray-500">
-              {student?.student_number_display ||
-                student?.student_number ||
-                "-"}{" "}
-              · {student?.role_number || "-"}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700"
-          >
-            Close
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="rounded-md bg-white p-5 text-sm text-gray-500">
-            Loading details...
-          </div>
-        ) : null}
-        {error ? (
-          <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </div>
-        ) : null}
-
-        {student && !loading ? (
-          <div className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-4">
-              <Panel title="Profile">
-                <div className="space-y-2 text-sm text-gray-700">
-                  <p>
-                    <span className="font-medium">Name:</span> {student.name}
-                  </p>
-                  <p>
-                    <span className="font-medium">Guardian:</span>{" "}
-                    {student.f_name || "-"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Mobile:</span>{" "}
-                    {student.parent_mobile_number || student.phone || "-"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Address:</span>{" "}
-                    {student.address || "-"}
-                  </p>
-                </div>
-              </Panel>
-              <Panel title="Current Class">
-                <div className="space-y-2 text-sm text-gray-700">
-                  <p>
-                    <span className="font-medium">Course:</span>{" "}
-                    {student.current_enrollments?.[0]?.course_name || "-"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Batch:</span>{" "}
-                    {formatBatchLabel(student.current_enrollments?.[0])}
-                  </p>
-                  <p>
-                    <span className="font-medium">Status:</span>{" "}
-                    {student.current_enrollments?.[0]?.status ||
-                      "No active enrollment"}
-                  </p>
-                </div>
-              </Panel>
-              <Panel title="Billing">
-                <div className="space-y-2 text-sm text-gray-700">
-                  <p>
-                    <span className="font-medium">Charges:</span>{" "}
-                    {money(totalCharges)}
-                  </p>
-                  <p>
-                    <span className="font-medium">Discounts:</span>{" "}
-                    {money(totalDiscounts)}
-                  </p>
-                  <p>
-                    <span className="font-medium">Paid:</span>{" "}
-                    {money(totalPaid)}
-                  </p>
-                  <p>
-                    <span className="font-medium">Outstanding:</span>{" "}
-                    {money(outstanding)}
-                  </p>
-                </div>
-              </Panel>
-              <Panel title="Academics">
-                <div className="space-y-2 text-sm text-gray-700">
-                  <p>
-                    <span className="font-medium">Attendance:</span>{" "}
-                    {student.attendances?.filter((row) => row.is_present)
-                      .length || 0}
-                    /{student.attendances?.length || 0}
-                  </p>
-                  <p>
-                    <span className="font-medium">Marks:</span>{" "}
-                    {student.marks?.length || 0}
-                  </p>
-                  <p>
-                    <span className="font-medium">Assessments:</span>{" "}
-                    {detail.assessmentResults.length}
-                  </p>
-                </div>
-              </Panel>
-            </div>
-
-            <Panel title="Enrollments / Classes / Batches">
-              <MiniTable
-                rows={enrollments}
-                columns={[
-                  { key: "course_name", label: "Course" },
-                  {
-                    key: "batch_name",
-                    label: "Batch",
-                    render: (row) => formatBatchLabel(row),
-                  },
-                  { key: "enrollment_date", label: "Enrollment Date" },
-                  { key: "completed_date", label: "Completed" },
-                  { key: "status", label: "Status" },
-                ]}
-              />
-            </Panel>
-
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Panel title="Invoices / Fees">
-                <MiniTable
-                  rows={detail.invoices}
-                  columns={[
-                    { key: "invoice_number", label: "Invoice" },
-                    { key: "enrollment_label", label: "Class" },
-                    {
-                      key: "period",
-                      label: "Period",
-                      render: (row) =>
-                        `${row.billing_month || row.month}/${row.billing_year || row.year}`,
-                    },
-                    {
-                      key: "final_amount",
-                      label: "Amount",
-                      render: (row) => money(row.final_amount),
-                    },
-                    {
-                      key: "discount",
-                      label: "Discount",
-                      render: (row) => money(row.discount),
-                    },
-                    {
-                      key: "paid_amount",
-                      label: "Paid",
-                      render: (row) => money(row.paid_amount),
-                    },
-                    {
-                      key: "balance",
-                      label: "Balance",
-                      render: (row) => money(row.balance),
-                    },
-                    { key: "status", label: "Status" },
-                  ]}
-                />
-              </Panel>
-
-              <Panel title="Payments">
-                <MiniTable
-                  rows={detail.payments}
-                  columns={[
-                    { key: "receipt_number", label: "Receipt" },
-                    { key: "invoice_number", label: "Invoice" },
-                    { key: "payment_date", label: "Date" },
-                    { key: "payment_method", label: "Method" },
-                    {
-                      key: "amount_paid",
-                      label: "Amount",
-                      render: (row) => money(row.amount_paid),
-                    },
-                  ]}
-                />
-              </Panel>
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Panel title="Marks">
-                <MiniTable
-                  rows={student.marks || []}
-                  columns={[
-                    { key: "className", label: "Class" },
-                    { key: "exam_type", label: "Exam" },
-                    { key: "marks_obtained", label: "Marks" },
-                    { key: "total_marks", label: "Total" },
-                    { key: "status", label: "Status" },
-                  ]}
-                />
-              </Panel>
-
-              <Panel title="Assessment Results">
-                <MiniTable
-                  rows={detail.assessmentResults}
-                  columns={[
-                    { key: "assessment_title", label: "Assessment" },
-                    { key: "course_name", label: "Course" },
-                    {
-                      key: "batch_name",
-                      label: "Batch",
-                      render: (row) => formatBatchLabel(row),
-                    },
-                    { key: "marks_obtained", label: "Marks" },
-                    { key: "percentage", label: "%" },
-                    { key: "grade", label: "Grade" },
-                  ]}
-                />
-              </Panel>
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Panel title="Attendance">
-                <MiniTable
-                  rows={student.attendances || []}
-                  columns={[
-                    { key: "date", label: "Date" },
-                    { key: "class_fk", label: "Class ID" },
-                    {
-                      key: "is_present",
-                      label: "Present",
-                      render: (row) => (row.is_present ? "Yes" : "No"),
-                    },
-                  ]}
-                />
-              </Panel>
-
-              <Panel title="Ledger">
-                <MiniTable
-                  rows={detail.ledger}
-                  columns={[
-                    { key: "transaction_date", label: "Date" },
-                    { key: "transaction_type", label: "Type" },
-                    { key: "reference_number", label: "Reference" },
-                    {
-                      key: "debit",
-                      label: "Debit",
-                      render: (row) => money(row.debit),
-                    },
-                    {
-                      key: "credit",
-                      label: "Credit",
-                      render: (row) => money(row.credit),
-                    },
-                    {
-                      key: "balance",
-                      label: "Balance",
-                      render: (row) => money(row.balance),
-                    },
-                  ]}
-                />
-              </Panel>
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Panel title="Assignments / Submissions">
-                <MiniTable
-                  rows={detail.submissions}
-                  columns={[
-                    { key: "assignment", label: "Assignment ID" },
-                    { key: "status", label: "Status" },
-                    { key: "marks_obtained", label: "Marks" },
-                    { key: "submitted_at", label: "Submitted" },
-                  ]}
-                />
-              </Panel>
-
-              <Panel title="Promotion History">
-                <MiniTable
-                  rows={detail.promotions}
-                  columns={[
-                    { key: "promotion_date", label: "Date" },
-                    { key: "old_class_name", label: "Old Class" },
-                    { key: "new_class_name", label: "New Class" },
-                    { key: "promoted_by_username", label: "By" },
-                    { key: "remarks", label: "Remarks" },
-                  ]}
-                />
-              </Panel>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -485,9 +120,7 @@ function EditStudentModal({ student, onClose, onSaved }) {
           </button>
         </div>
         {error ? (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {error}
-          </div>
+          <ToastMessage message={error} type="error" />
         ) : null}
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="First Name">
@@ -586,17 +219,17 @@ function PromoteStudentModal({
   error,
 }) {
   const [form, setForm] = useState({
+    source_enrollments: Object.fromEntries((students || []).map((student) => [student.id, student.current_enrollments?.length === 1 ? String(student.current_enrollments[0].id) : ""])),
     new_batch: "",
     promotion_date: today(),
     remarks: "",
   });
   const selectedStudents = students || [];
-  const firstEnrollment = currentEnrollment(selectedStudents[0]);
+
   const availableBatches = batches.filter(
     (batch) =>
-      batch.is_active !== false &&
-      (selectedStudents.length !== 1 ||
-        String(batch.id) !== String(firstEnrollment?.batch)),
+      batch.is_active !== false && !batch.is_archived &&
+      !selectedStudents.some((student) => student.current_enrollments?.some((enrollment) => String(enrollment.batch) === String(batch.id))),
   );
 
   const submit = (event) => {
@@ -619,7 +252,7 @@ function PromoteStudentModal({
             </h2>
             <p className="mt-1 text-sm text-gray-500">
               {selectedStudents.length > 1
-                ? "Selected students will be moved to the same target batch."
+                ? "Choose one enrollment per student. Other batches continue unchanged."
                 : selectedStudents[0]?.name || "Select the target batch."}
             </p>
           </div>
@@ -629,23 +262,16 @@ function PromoteStudentModal({
         </div>
 
         {error ? (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {error}
-          </div>
+          <ToastMessage message={error} type="error" />
         ) : null}
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Current Batch">
-            <input
-              readOnly
-              value={
-                selectedStudents.length === 1
-                  ? formatBatchLabel(firstEnrollment, "No active batch")
-                  : "Multiple selected"
-              }
-              className="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700"
-            />
-          </Field>
+          {selectedStudents.map((student) => <Field key={student.id} label={`Current batch - ${student.name}`}>
+            <select required className={inputClass()} value={form.source_enrollments[student.id] || ""} onChange={(event) => setForm({ ...form, source_enrollments: { ...form.source_enrollments, [student.id]: event.target.value } })}>
+              <option value="">Select the enrollment to promote</option>
+              {(student.current_enrollments || []).map((enrollment) => <option key={enrollment.id} value={enrollment.id}>{formatBatchLabel(enrollment)}</option>)}
+            </select>
+          </Field>)}
 
           <Field label="New Batch">
             <select
@@ -715,8 +341,9 @@ export default function StudentManagementPage() {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [editing, setEditing] = useState(null);
+  const [enrolling, setEnrolling] = useState(null);
   const [promotingStudents, setPromotingStudents] = useState([]);
   const [promoting, setPromoting] = useState(false);
   const [promotionError, setPromotionError] = useState("");
@@ -725,6 +352,8 @@ export default function StudentManagementPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState("");
+  const detailsRequest = useRef(0);
+  const { notify } = useToast();
 
   const fetchStudents = useCallback(
     async (activeFilters = filters) => {
@@ -764,9 +393,13 @@ export default function StudentManagementPage() {
 
     setMessage("");
     const endpointAction = action === "activate" ? "restore" : action;
-    await instance.post(`/students/${student.id}/${endpointAction}/`);
-    setMessage(`Student ${action} complete.`);
-    await fetchStudents();
+    try {
+      await instance.post(`/students/${student.id}/${endpointAction}/`);
+      setMessage(`Student ${action} complete.`);
+      await fetchStudents();
+    } catch (err) {
+      notify(formatApiError(err, "Could not update student status."), "error");
+    }
   };
 
   const openPromotion = (rows) => {
@@ -787,6 +420,9 @@ export default function StudentManagementPage() {
       return;
     }
 
+    if (promotingStudents.some((student) => !form.source_enrollments[student.id])) {
+      setPromotionError("Select the current batch enrollment for each student."); return;
+    }
     setPromoting(true);
     const failed = [];
     let promotedCount = 0;
@@ -795,6 +431,7 @@ export default function StudentManagementPage() {
       try {
         await instance.post("/promotions/", {
           student: Number(student.id),
+          source_enrollment: Number(form.source_enrollments[student.id]),
           new_batch: Number(form.new_batch),
           promotion_date: form.promotion_date,
           remarks: form.remarks,
@@ -811,10 +448,7 @@ export default function StudentManagementPage() {
       setPromotionError(
         failed
           .map(({ reason, student }) => {
-            const detail = reason?.response?.data?.detail;
-            return `${student.name}: ${
-              detail ? formatApiError({ response: { data: detail } }) : "Could not promote student."
-            }`;
+            return `${student.name}: ${formatApiError(reason, "Could not promote student.")}`;
           })
           .join(" "),
       );
@@ -829,6 +463,7 @@ export default function StudentManagementPage() {
   };
 
   const openDetails = async (student) => {
+    const request = ++detailsRequest.current;
     setDetailsOpen(true);
     setDetailsLoading(true);
     setDetailsError("");
@@ -871,6 +506,7 @@ export default function StudentManagementPage() {
             (invoice) => Number(invoice.id) === Number(row.invoice),
           ),
       );
+      if (request !== detailsRequest.current) return;
       setDetail({
         student: studentRes.data,
         invoices,
@@ -890,13 +526,10 @@ export default function StudentManagementPage() {
           : promotionsRes.data?.results || [],
       });
     } catch (err) {
-      setDetailsError(
-        err.response?.data?.detail ||
-          err.message ||
-          "Could not load full student details.",
-      );
+      if (request !== detailsRequest.current) return;
+      setDetailsError(formatApiError(err, "Could not load full student details."));
     } finally {
-      setDetailsLoading(false);
+      if (request === detailsRequest.current) setDetailsLoading(false);
     }
   };
 
@@ -908,10 +541,9 @@ export default function StudentManagementPage() {
       }
     });
     students.forEach((student) => {
-      const enrollment = currentEnrollment(student);
-      if (enrollment?.course && enrollment?.course_name) {
-        courseMap.set(String(enrollment.course), enrollment.course_name);
-      }
+      (student.current_enrollments || []).forEach((enrollment) => {
+        if (enrollment.course && enrollment.course_name) courseMap.set(String(enrollment.course), enrollment.course_name);
+      });
     });
     return [...courseMap.entries()].map(([id, name]) => ({ id, name }));
   }, [batches, students]);
@@ -933,13 +565,13 @@ export default function StudentManagementPage() {
       { key: "parent_mobile_number", label: "Parent Mobile" },
       {
         key: "current_class",
-        label: "Current Class",
-        render: (row) => formatBatchLabel(row.current_enrollments?.[0]),
+        label: "Current Batches",
+        render: (row) => formatStudentBatches(row),
       },
       {
         key: "current_course",
         label: "Course",
-        render: (row) => row.current_enrollments?.[0]?.course_name || "-",
+        render: (row) => [...new Set((row.current_enrollments || []).map((enrollment) => enrollment.course_name).filter(Boolean))].join("; ") || "-",
       },
       {
         key: "is_active",
@@ -1132,11 +764,7 @@ export default function StudentManagementPage() {
         </div>
       </section>
 
-      {message ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      ) : null}
+
 
       <DataTable
         title="All Students"
@@ -1150,31 +778,16 @@ export default function StudentManagementPage() {
             label: "Promote",
             onClick: (rows) => openPromotion(rows),
           },
-          {
-            label: "Archive",
-            onClick: (rows) =>
-              Promise.all(rows.map((row) => lifecycle(row, "archive"))),
-          },
-          {
-            label: "Restore",
-            onClick: (rows) =>
-              Promise.all(rows.map((row) => lifecycle(row, "restore"))),
-          },
         ]}
         actions={(row) => [
           { label: "Details", onClick: () => openDetails(row), icon: Eye },
+          { label: "Manage batches", onClick: () => setEnrolling(row), icon: BookOpen },
           { label: "Edit", onClick: () => setEditing(row), icon: Pencil },
           {
             label: "Promote",
             onClick: () => openPromotion(row),
             icon: ArrowUpCircle,
           },
-          {
-            label: "Archive",
-            onClick: () => lifecycle(row, "archive"),
-            icon: Archive,
-          },
-          { label: "Restore", onClick: () => lifecycle(row, "restore") },
           {
             label: row.is_active ? "Deactivate" : "Activate",
             onClick: () =>
@@ -1184,11 +797,12 @@ export default function StudentManagementPage() {
         calendarModule="students"
       />
 
+      {enrolling && <BatchEnrollmentModal key={enrolling.id} student={enrolling} batches={batches} onClose={() => setEnrolling(null)} onSaved={async () => { setMessage("Batch enrollments updated."); await fetchStudents(); }} />}
       {editing ? (
         <EditStudentModal
           student={editing}
           onClose={() => setEditing(null)}
-          onSaved={fetchStudents}
+          onSaved={async () => { setMessage("Student updated successfully."); await fetchStudents(); }}
         />
       ) : null}
       {promotingStudents.length ? (
@@ -1206,7 +820,10 @@ export default function StudentManagementPage() {
           detail={detail}
           loading={detailsLoading}
           error={detailsError}
-          onClose={() => setDetailsOpen(false)}
+          key={detail.student?.id}
+          onRetry={() => openDetails(detail.student)}
+          onManageBatches={() => { detailsRequest.current += 1; setDetailsOpen(false); setEnrolling(detail.student); }}
+          onClose={() => { detailsRequest.current += 1; setDetailsOpen(false); }}
         />
       ) : null}
     </div>

@@ -15,6 +15,7 @@ import instance from "../../../api/axiosInstance";
 import DataTable from "../../shared/DataTable";
 import PageHeader from "../../shared/PageHeader";
 import StatCard from "../../shared/StatCard";
+import { createAnalyticsChartOptions } from "../../shared/chartOptions";
 import { useApiResource } from "../../../hooks/useApiResource";
 import { useCalendar } from "../../../hooks/useCalendar";
 import { CalendarDateRangePicker } from "../../shared/CalendarDatePicker";
@@ -61,7 +62,7 @@ function chartData(series, label) {
         label,
         data: (series || []).map((row) => Number(row.value || 0)),
         borderColor: "#0e7490",
-        backgroundColor: "#67e8f9",
+        backgroundColor: "#0891b2",
       },
     ],
   };
@@ -153,16 +154,22 @@ export default function ReportDashboard({ config }) {
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {config.stats.map((stat) => (
           <StatCard key={stat.key} title={stat.label} value={stat.format === "money" ? money(summary[stat.key]) : summary[stat.key]} accent={stat.accent} />
         ))}
       </div>
 
-      <section className="rounded-md bg-white p-4 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold text-gray-900">{config.chartTitle}</h2>
+      <section className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
+        <h2 className="mb-3 text-sm font-semibold text-slate-900">{config.chartTitle}</h2>
         {primaryChart.length ? (
-          config.chartType === "line" ? <Line data={chartData(primaryChart, config.chartTitle)} /> : <Bar data={chartData(primaryChart, config.chartTitle)} />
+          <div className="relative h-56 w-full sm:h-64">
+            {config.chartType === "line" ? (
+              <Line data={chartData(primaryChart, config.chartTitle)} options={createAnalyticsChartOptions()} />
+            ) : (
+              <Bar data={chartData(primaryChart, config.chartTitle)} options={createAnalyticsChartOptions()} />
+            )}
+          </div>
         ) : (
           <p className="py-10 text-center text-sm text-gray-500">No analytics data for the selected filters.</p>
         )}

@@ -70,20 +70,20 @@ export default function TeacherHomepage() {
         <LoadingSkeleton rows={5} />
       ) : (
         <>
-          <section className="rounded-lg border border-slate-200 bg-white p-5 text-slate-950 shadow-sm sm:p-6">
+          <section className="rounded-xl border border-slate-200/80 bg-white p-4 text-slate-950 shadow-sm">
             <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="text-sm font-medium text-cyan-700">Welcome back</p>
-                <h3 className="mt-1 text-2xl font-semibold sm:text-3xl">{teacher.full_name || "Teacher"}</h3>
+                <h3 className="mt-1 text-xl font-semibold sm:text-2xl">{teacher.full_name || "Teacher"}</h3>
                 <p className="mt-2 text-sm text-slate-500">{teacher.subject || "Subject"} / {teacher.department || "Department"}</p>
               </div>
-              <div className="grid h-16 w-16 place-items-center rounded-lg bg-cyan-50 text-2xl font-bold text-cyan-700">
+              <div className="grid h-12 w-12 place-items-center rounded-lg bg-cyan-50 text-xl font-bold text-cyan-700">
                 {(teacher.full_name || "T").charAt(0).toUpperCase()}
               </div>
             </div>
           </section>
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <StatTile icon={BookOpen} label="Total Classes" value={classRows.length} helper="Assigned to you" tone="cyan" />
             <StatTile icon={Users} label="Total Students" value={totalStudents} helper="Active enrollments" tone="emerald" />
             <StatTile icon={CalendarCheck} label="Today's Classes" value={(dashboardData.todays_classes || []).length} helper={`${dashboardData.todays_attendance || 0} attendance records`} tone="amber" />

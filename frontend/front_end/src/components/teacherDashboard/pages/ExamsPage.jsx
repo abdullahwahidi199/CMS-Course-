@@ -1,3 +1,4 @@
+import CreateFormSection from "../../shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
 import { GraduationCap, Plus, Printer, Send } from "lucide-react";
 import instance from "../../../api/axiosInstance";
@@ -15,6 +16,7 @@ export default function TeacherExamsPage() {
   const [form, setForm] = useState({ title: "", description: "", batch: "", maximum_marks: 100, passing_marks: 50, assessment_date: todayValue(), status: "scheduled" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
 
@@ -67,6 +69,7 @@ export default function TeacherExamsPage() {
         maximum_marks: Number(form.maximum_marks),
         passing_marks: Number(form.passing_marks),
       });
+      setCreateOpen(false);
       setToast({ message: "Final exam created." });
       setForm({ title: "", description: "", batch: form.batch, maximum_marks: 100, passing_marks: 50, assessment_date: todayValue(), status: "scheduled" });
       await load();
@@ -129,8 +132,8 @@ export default function TeacherExamsPage() {
             <StatTile icon={Printer} label="Marked Results" value={average.length} helper="Printable rows" tone="violet" />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
-            <Panel title="Create Final Exam">
+          <div className="space-y-5">
+            <CreateFormSection label={"New final exam"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><Panel title="Create Final Exam">
               <form onSubmit={createExam} className="grid gap-3">
                 <input required className={inputClass()} placeholder="Exam title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 <textarea className={inputClass()} rows={3} placeholder="Exam description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
@@ -144,7 +147,7 @@ export default function TeacherExamsPage() {
                 </div>
                 <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Final Exam</button>
               </form>
-            </Panel>
+            </Panel></CreateFormSection>
 
             <Panel title="Final Exam List">
               <div className="mb-4 grid gap-3 md:grid-cols-[1fr_180px]">

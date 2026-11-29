@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { Banknote, FileText, Plus, Receipt, RefreshCcw } from "lucide-react";
+import { useToast, useToastState } from "../../hooks/useToast.js";
+import CreateFormSection from "../shared/CreateFormSection";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Banknote, ChevronDown, FileText, Plus, Receipt, RefreshCcw } from "lucide-react";
 import DataTable from "../shared/DataTable";
 import PageHeader from "../shared/PageHeader";
-import StatCard from "../shared/StatCard";
 import {
   apiCreate,
   apiDelete,
@@ -16,8 +17,24 @@ import CalendarDatePicker from "../shared/CalendarDatePicker";
 import { useCalendar } from "../../hooks/useCalendar";
 import { formatBatchLabel } from "../../utils/batchLabel";
 import { toShamsi } from "../../utils/calendar";
-const current = new Date();
-const currentShamsi = toShamsi(current);
+import { formatBillingPeriod } from "../../utils/billingPeriod";
+
+function currentBillingPeriod(calendar) {
+  const current = new Date();
+  const shamsi = toShamsi(current);
+  return calendar === "shamsi"
+    ? { month: shamsi.month, year: shamsi.year }
+    : { month: current.getMonth() + 1, year: current.getFullYear() };
+}
+
+function paymentRequestId() {
+  if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
 const initialPlan = {
   course: "",
   batch: "",
@@ -122,11 +139,16 @@ async function downloadFile(endpoint, filename) {
 export default function BillingPage() {
   const invoiceCalendar = useCalendar("invoices");
   const [activeTab, setActiveTab] = useState("Invoices");
+  const [summaryExpanded, setSummaryExpanded] = useState(true);
+  const [createForm, setCreateForm] = useState("");
+  const [paymentFormOpen, setPaymentFormOpen] = useState(true);
+  const [generationFormOpen, setGenerationFormOpen] = useState(true);
   const [planForm, setPlanForm] = useState(initialPlan);
   const [editingPlanId, setEditingPlanId] = useState(null);
+  const requestInFlight = useRef(false);
+  const paymentAttempt = useRef(null);
   const [generateForm, setGenerateForm] = useState({
-    month: current.getMonth() + 1,
-    year: current.getFullYear(),
+    ...currentBillingPeriod(invoiceCalendar.calendar),
     due_date: "",
     scope: "all",
     course: "",
@@ -146,7 +168,8 @@ export default function BillingPage() {
     batch: "",
     student: "",
   });
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
+  const { notify } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [receiptModal, setReceiptModal] = useState({
     isOpen: false,
@@ -258,20 +281,20 @@ export default function BillingPage() {
         await apiCreate("/v1/fee-plans/", payload);
       }
       resetPlanForm();
+      setCreateForm("");
       setMessage(editingPlanId ? "Fee plan updated." : "Fee plan saved.");
       await refreshAll();
     } catch (error) {
-      setMessage(
-        error.response?.data?.detail ||
+      notify(error.response?.data?.detail ||
           JSON.stringify(error.response?.data || {}) ||
-          "Could not save fee plan.",
-      );
+          "Could not save fee plan.", "error");
     } finally {
       setSubmitting(false);
     }
   };
 
   const startEditingPlan = (row) => {
+    setCreateForm("plan");
     setEditingPlanId(row.id);
     setPlanForm(feePlanFormFromRow(row));
     setMessage("");
@@ -288,11 +311,9 @@ export default function BillingPage() {
       setMessage("Fee plan deleted.");
       await refreshAll();
     } catch (error) {
-      setMessage(
-        error.response?.data?.detail ||
+      notify(error.response?.data?.detail ||
           JSON.stringify(error.response?.data || {}) ||
-          "Could not delete fee plan.",
-      );
+          "Could not delete fee plan.", "error");
     } finally {
       setSubmitting(false);
     }
@@ -300,10 +321,13 @@ export default function BillingPage() {
 
   const generateInvoices = async (event) => {
     event.preventDefault();
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setSubmitting(true);
     setMessage("");
     try {
       const payload = {
+        period_calendar: invoiceCalendar.calendar,
         month: Number(generateForm.month),
         year: Number(generateForm.year),
         due_date: generateForm.due_date || null,
@@ -318,27 +342,33 @@ export default function BillingPage() {
       const generatedCount = created.length || 0;
       setMessage(
         generatedCount
-          ? `${generatedCount} invoices generated.`
+          ? `${generatedCount} invoices created or updated.`
           : "0 new invoices generated. Existing invoices for the same students and period are not duplicated.",
       );
-      await refreshAll();
+      await refreshAll().catch(() => notify("Invoices were saved. Refresh the page to load the latest balances.", "warning"));
     } catch (error) {
-      setMessage(
-        error.response?.data?.detail ||
+      notify(error.response?.data?.detail ||
           JSON.stringify(error.response?.data || {}) ||
-          "Could not generate invoices.",
-      );
+          "Could not generate invoices.", "error");
     } finally {
+      requestInFlight.current = false;
       setSubmitting(false);
     }
   };
 
   const collectPayment = async (event) => {
     event.preventDefault();
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setSubmitting(true);
     setMessage("");
     try {
-      await apiCreate("/v1/payments/", paymentForm);
+      const signature = JSON.stringify(paymentForm);
+      if (!paymentAttempt.current || paymentAttempt.current.signature !== signature) {
+        paymentAttempt.current = { signature, key: paymentRequestId() };
+      }
+      await apiCreate("/v1/payments/", { ...paymentForm, idempotency_key: paymentAttempt.current.key });
+      paymentAttempt.current = null;
       setPaymentForm({
         invoice: "",
         amount_paid: "",
@@ -349,14 +379,13 @@ export default function BillingPage() {
         notes: "",
       });
       setMessage("Payment recorded and invoice balance updated.");
-      await refreshAll();
+      await refreshAll().catch(() => notify("Payment was recorded. Refresh the page to load the latest balance.", "warning"));
     } catch (error) {
-      setMessage(
-        error.response?.data?.detail ||
+      notify(error.response?.data?.detail ||
           JSON.stringify(error.response?.data || {}) ||
-          "Could not record payment.",
-      );
+          "Could not record payment.", "error");
     } finally {
+      requestInFlight.current = false;
       setSubmitting(false);
     }
   };
@@ -382,11 +411,7 @@ export default function BillingPage() {
   }, [paymentInvoices.refetch, paymentInvoiceParams]);
 
   useEffect(() => {
-    const period =
-      invoiceCalendar.calendar === "shamsi"
-        ? { month: currentShamsi.month, year: currentShamsi.year }
-        : { month: current.getMonth() + 1, year: current.getFullYear() };
-    setGenerateForm((form) => ({ ...form, ...period }));
+    setGenerateForm((form) => ({ ...form, ...currentBillingPeriod(invoiceCalendar.calendar), due_date: "" }));
   }, [invoiceCalendar.calendar]);
 
   const invoiceColumns = [
@@ -396,8 +421,7 @@ export default function BillingPage() {
     {
       key: "period",
       label: "Period",
-      accessor: (row) =>
-        `${row.billing_month || row.month}/${row.billing_year || row.year}`,
+      accessor: formatBillingPeriod,
     },
     { key: "due_date", label: "Due" },
     {
@@ -491,39 +515,37 @@ export default function BillingPage() {
         description="Enrollment-based fee plans, monthly invoices, partial payments, receipts, and revenue controls."
       />
 
-      {message ? (
-        <div className="mb-4 rounded-md border border-cyan-100 bg-cyan-50 px-4 py-3 text-sm text-cyan-800">
-          {message}
-        </div>
-      ) : null}
 
-      <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <StatCard
-          title="Expected Revenue"
-          value={money(cards.expected_monthly_revenue ?? localSummary.expected)}
-          accent="border-sky-500"
-        />
-        <StatCard
-          title="Collected"
-          value={money(cards.collected_revenue ?? localSummary.collected)}
-          accent="border-emerald-500"
-        />
-        <StatCard
-          title="Discounts"
-          value={money(cards.discounts_given)}
-          accent="border-violet-500"
-        />
-        <StatCard
-          title="Outstanding"
-          value={money(cards.outstanding_revenue ?? localSummary.outstanding)}
-          accent="border-orange-500"
-        />
-        <StatCard
-          title="Overdue"
-          value={money(cards.overdue_revenue ?? localSummary.overdue)}
-          accent="border-red-500"
-        />
-      </div>
+
+      <section className="mb-4 overflow-hidden rounded-lg border border-slate-200 bg-white" aria-label="Billing overview">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-50"
+          aria-expanded={summaryExpanded}
+          aria-controls="billing-summary"
+          onClick={() => setSummaryExpanded((current) => !current)}
+        >
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700"><Banknote size={14} className="text-cyan-700" />Billing overview</span>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-500">
+            {summaryExpanded ? "Hide summary" : "Show summary"}
+            <ChevronDown size={13} className={summaryExpanded ? "rotate-180" : ""} />
+          </span>
+        </button>
+        <dl id="billing-summary" hidden={!summaryExpanded} className="grid grid-cols-2 border-t border-slate-100 md:grid-cols-5" style={{ display: summaryExpanded ? undefined : "none" }}>
+          {[
+            { label: "Expected revenue", value: cards.expected_monthly_revenue ?? localSummary.expected, color: "text-sky-700" },
+            { label: "Collected", value: cards.collected_revenue ?? localSummary.collected, color: "text-emerald-700" },
+            { label: "Discounts", value: cards.discounts_given, color: "text-violet-700" },
+            { label: "Outstanding", value: cards.outstanding_revenue ?? localSummary.outstanding, color: "text-orange-700" },
+            { label: "Overdue", value: cards.overdue_revenue ?? localSummary.overdue, color: "text-red-700" },
+          ].map(({ label, value, color }) => (
+            <div key={label} className="min-w-0 border-r border-b border-slate-100 px-3 py-2 last:col-span-2 last:border-r-0 last:border-b-0 md:border-b-0 md:last:col-span-1">
+              <dt className="text-[10px] font-medium text-slate-500">{label}</dt>
+              <dd title={money(value)} className={`mt-0.5 truncate text-base font-semibold tracking-tight tabular-nums ${color}`}>{money(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       <div className="mb-5 flex flex-wrap gap-2">
         {[
@@ -576,6 +598,7 @@ export default function BillingPage() {
                   invoice: row.id,
                   amount_paid: row.balance,
                 }));
+                setPaymentFormOpen(true);
                 setActiveTab("Collect Payment");
               },
             },
@@ -634,7 +657,7 @@ export default function BillingPage() {
       ) : null}
 
       {activeTab === "Collect Payment" ? (
-        <Panel title="Collect Payment">
+        <CreateFormSection label={"New payment"} open={paymentFormOpen} onOpenChange={setPaymentFormOpen} busy={submitting}><Panel title="Collect Payment">
           <form className="grid gap-4 md:grid-cols-2" onSubmit={collectPayment}>
             <Field label="Batch Filter">
               <Select
@@ -813,11 +836,11 @@ export default function BillingPage() {
               </button>
             </div>
           </form>
-        </Panel>
+        </Panel></CreateFormSection>
       ) : null}
 
       {activeTab === "Generate" ? (
-        <Panel title="Generate Monthly Invoices">
+        <CreateFormSection label={"Generate invoices"} open={generationFormOpen} onOpenChange={setGenerationFormOpen} busy={submitting}><Panel title="Generate Monthly Invoices">
           <form
             className="grid gap-4 md:grid-cols-3"
             onSubmit={generateInvoices}
@@ -843,6 +866,7 @@ export default function BillingPage() {
                 required
                 type="number"
                 min={invoiceCalendar.calendar === "shamsi" ? "1200" : "2000"}
+                max={invoiceCalendar.calendar === "shamsi" ? "1700" : "9998"}
                 value={generateForm.year}
                 onChange={(e) =>
                   setGenerateForm({ ...generateForm, year: e.target.value })
@@ -937,12 +961,12 @@ export default function BillingPage() {
               </button>
             </div>
           </form>
-        </Panel>
+        </Panel></CreateFormSection>
       ) : null}
 
       {activeTab === "Fee Plans" ? (
         <div className="space-y-6">
-          <Panel title={editingPlanId ? "Edit Fee Plan" : "Create Fee Plan"}>
+          <CreateFormSection label={"New fee plan"} open={createForm === "plan"} onOpenChange={(open) => setCreateForm(open ? "plan" : "")} busy={submitting}><Panel title={editingPlanId ? "Edit Fee Plan" : "Create Fee Plan"}>
             <form className="grid gap-4 md:grid-cols-4" onSubmit={submitPlan}>
               <Field label="Course">
                 <Select
@@ -1147,7 +1171,7 @@ export default function BillingPage() {
                 ) : null}
               </div>
             </form>
-          </Panel>
+          </Panel></CreateFormSection>
           <DataTable
             title="Fee Plans"
             columns={planColumns}

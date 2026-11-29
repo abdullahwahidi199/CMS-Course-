@@ -1,3 +1,5 @@
+import ToastMessage from "./shared/ToastMessage.jsx";
+import { useToastState } from "../hooks/useToast.js";
 import { useEffect, useMemo, useState } from "react";
 import { Archive, CheckCircle2, Edit, Plus, RefreshCcw, Save, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import instance from "../api/axiosInstance";
@@ -61,7 +63,7 @@ function TeacherModal({ mode, form, setForm, onClose, onSubmit, saving, error })
           <div>
             <h2 className="text-lg font-semibold text-gray-950">{isEditing ? "Edit Teacher" : "Create Teacher"}</h2>
             <p className="mt-1 text-sm text-gray-500">
-              {isEditing ? "Update profile details and linked login account." : "A teacher login account will be created with this profile."}
+              {isEditing ? "Update profile details and linked login account." : "A login account is created with this profile and assigned to the Teacher role automatically."}
             </p>
           </div>
           <button type="button" className="rounded-md p-2 text-gray-500 hover:bg-gray-100" onClick={onClose} aria-label="Close">
@@ -69,7 +71,7 @@ function TeacherModal({ mode, form, setForm, onClose, onSubmit, saving, error })
           </button>
         </div>
 
-        {error ? <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
+        {error ? <ToastMessage message={error} type="error" /> : null}
 
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Full name">
@@ -129,7 +131,7 @@ export default function Teachers() {
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [error, setError] = useState("");
   const [modalMode, setModalMode] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -226,7 +228,7 @@ export default function Teachers() {
         setMessage("Teacher updated.");
       } else {
         await instance.post("/teachers/", payload);
-        setMessage("Teacher and login account created.");
+        setMessage("Teacher and login account created with the Teacher role.");
       }
       closeModal();
       await fetchTeachers();
@@ -313,8 +315,8 @@ export default function Teachers() {
         }
       />
 
-      {message ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div> : null}
-      {error && !modalMode ? <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
+
+      {error && !modalMode ? <ToastMessage message={error} type="error" /> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard title="Total Teachers" value={stats.total} accent="border-cyan-600" />

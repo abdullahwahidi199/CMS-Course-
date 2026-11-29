@@ -1,11 +1,14 @@
 from rest_framework import serializers
 from django.utils import timezone
 from django.db.models import Sum
+from django.core.exceptions import ValidationError as ModelValidationError
 from .models import Students,Teachers,Events,Classes,Attendance,AttendanceSession,Staff,Expenses,ExpenseCategory,Budget,RecurringExpense,ExpenseHistory,RoomOfClass,User,Marks
 from .models import Course, Enrollment, Role
 from .models import Assignment,PromotionHistory,Submission,Tenant
 from .services.student_service import create_student, update_student
 from .services.teacher_service import create_teacher, update_teacher
+from .services.enrollment_service import validate_enrollment
+from .student_eligibility import is_active_enrollment
 from .shamsi import CalendarModelSerializer, ShamsiDateField, tenant_calendar_settings
 from .student_eligibility import active_enrollment_q, active_student_q, is_active_student
 
@@ -97,6 +100,7 @@ class AttendanceSerializer(CalendarModelSerializer):
     class Meta:
         model=Attendance
         fields='__all__'
+        read_only_fields = ['tenant', 'is_marked', 'is_locked', 'marked_by', 'approved_by']
 
 
 class AttendanceRecordListSerializer(CalendarModelSerializer):
@@ -115,6 +119,7 @@ class AttendanceRecordListSerializer(CalendarModelSerializer):
             "date",
             "status",
             "is_present",
+            "is_marked",
             "check_in_time",
             "check_out_time",
             "remarks",
@@ -138,27 +143,27 @@ class AttendanceSessionSerializer(CalendarModelSerializer):
     class Meta:
         model=AttendanceSession
         fields='__all__'
-        read_only_fields=["tenant","created_by","approved_by","approved_at","created_at","updated_at"]
+        read_only_fields=["tenant","status","created_by","approved_by","approved_at","created_at","updated_at"]
 
     def _records(self, obj):
-        return obj.records.all()
+        return [row for row in obj.records.all() if row.is_marked]
 
     def get_present_count(self, obj):
-        return self._records(obj).filter(status=Attendance.Status.PRESENT).count()
+        return sum(row.status == Attendance.Status.PRESENT for row in self._records(obj))
 
     def get_absent_count(self, obj):
-        return self._records(obj).filter(status=Attendance.Status.ABSENT).count()
+        return sum(row.status == Attendance.Status.ABSENT for row in self._records(obj))
 
     def get_late_count(self, obj):
-        return self._records(obj).filter(status=Attendance.Status.LATE).count()
+        return sum(row.status == Attendance.Status.LATE for row in self._records(obj))
 
     def get_leave_count(self, obj):
-        return self._records(obj).filter(status__in=[Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE]).count()
+        return sum(row.status in [Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE] for row in self._records(obj))
 
     def get_attendance_percentage(self, obj):
-        total = self._records(obj).exclude(status=Attendance.Status.HOLIDAY).count()
-        attended = self._records(obj).filter(status__in=[Attendance.Status.PRESENT, Attendance.Status.LATE, Attendance.Status.EXCUSED]).count()
-        return round((attended / total) * 100, 2) if total else 0
+        rows = [row for row in self._records(obj) if row.status != Attendance.Status.HOLIDAY]
+        attended = sum(row.status in [Attendance.Status.PRESENT, Attendance.Status.LATE, Attendance.Status.EXCUSED] for row in rows)
+        return round(attended / len(rows) * 100, 2) if rows else 0
 
 
 class AttendanceSessionListSerializer(CalendarModelSerializer):
@@ -170,6 +175,8 @@ class AttendanceSessionListSerializer(CalendarModelSerializer):
     absent_count = serializers.IntegerField(read_only=True)
     late_count = serializers.IntegerField(read_only=True)
     leave_count = serializers.IntegerField(read_only=True)
+    total_count = serializers.IntegerField(read_only=True)
+    unmarked_count = serializers.IntegerField(read_only=True)
     attendance_percentage = serializers.SerializerMethodField()
 
     class Meta:
@@ -187,6 +194,8 @@ class AttendanceSessionListSerializer(CalendarModelSerializer):
             "end_time",
             "session_topic",
             "status",
+            "total_count",
+            "unmarked_count",
             "present_count",
             "absent_count",
             "late_count",
@@ -209,19 +218,80 @@ class AttendanceSessionListSerializer(CalendarModelSerializer):
         return round((attended / total) * 100, 2) if total else 0
 
 
+class AttendanceMarkRecordSerializer(serializers.Serializer):
+    id = serializers.IntegerField(min_value=1)
+    status = serializers.ChoiceField(choices=[Attendance.Status.PRESENT, Attendance.Status.ABSENT, Attendance.Status.LATE, Attendance.Status.HOLIDAY])
+    check_in_time = serializers.TimeField(required=False, allow_null=True)
+    check_out_time = serializers.TimeField(required=False, allow_null=True)
+    remarks = serializers.CharField(required=False, allow_blank=True)
+    reason_for_absence = serializers.CharField(required=False, allow_blank=True)
+
+
+class AttendanceMarkSerializer(serializers.Serializer):
+    records = AttendanceMarkRecordSerializer(many=True, allow_empty=False)
+
+    def validate_records(self, rows):
+        ids = [row["id"] for row in rows]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError("A student can only appear once in a save request.")
+        return rows
+
+
 class MarksSerializer(CalendarModelSerializer):
     calendar_module = "exams"
+    batch = serializers.IntegerField(source="enrollment.batch_id", read_only=True, default=None)
+    batch_name = serializers.CharField(source="enrollment.batch.name", read_only=True, default="")
+    course_name = serializers.CharField(source="enrollment.course.name", read_only=True, default="")
+
     class Meta:
-        model=Marks
-        fields='__all__'
+        model = Marks
+        fields = "__all__"
+        read_only_fields = ["tenant", "created_at"]
+        validators = []
 
-    def validate_student(self, student):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request:
+            self.fields["student"].queryset = Students.objects.filter(tenant=request.user.tenant)
+            self.fields["enrollment"].queryset = Enrollment.objects.filter(tenant=request.user.tenant).select_related("student__user", "batch", "course")
+
+    def validate(self, attrs):
+        student = attrs.get("student", getattr(self.instance, "student", None))
+        enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
         if not is_active_student(student):
-            raise serializers.ValidationError("Marks can only be recorded for active students.")
-        return student
-
-
-
+            raise serializers.ValidationError({"student": "Marks can only be recorded for active students."})
+        if not enrollment:
+            candidates = student.enrollments.filter(active_enrollment_q()).select_related("batch", "course")
+            class_name = attrs.get("className", getattr(self.instance, "className", None))
+            if class_name:
+                candidates = candidates.filter(batch__name=class_name)
+            matches = list(candidates[:2])
+            if len(matches) != 1:
+                raise serializers.ValidationError({"enrollment": "Select the student's batch enrollment for these marks."})
+            enrollment = matches[0]
+        if enrollment.student_id != student.pk:
+            raise serializers.ValidationError({"enrollment": "Enrollment must belong to the selected student."})
+        if not is_active_enrollment(enrollment):
+            raise serializers.ValidationError({"enrollment": "Marks require an active student enrollment."})
+        if self.instance and self.instance.enrollment_id and self.instance.enrollment_id != enrollment.pk:
+            raise serializers.ValidationError({"enrollment": "Existing marks cannot be moved to another enrollment."})
+        request = self.context.get("request")
+        if request and request.user.role_id and request.user.role.slug == "teacher":
+            if not enrollment.batch.teachers.filter(user=request.user).exists():
+                raise serializers.ValidationError({"enrollment": "You are not assigned to this batch."})
+        obtained = attrs.get("marks_obtained", getattr(self.instance, "marks_obtained", 0))
+        maximum = attrs.get("total_marks", getattr(self.instance, "total_marks", 0))
+        if maximum <= 0 or obtained < 0 or obtained > maximum:
+            raise serializers.ValidationError({"marks_obtained": "Marks must be between zero and a positive total."})
+        duplicates = Marks.objects.filter(enrollment=enrollment, exam_type=attrs.get("exam_type", getattr(self.instance, "exam_type", None)))
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError({"exam_type": "Marks already exist for this enrollment and exam type. Edit that record."})
+        attrs["enrollment"] = enrollment
+        attrs["className"] = enrollment.batch.name
+        return attrs
 
 
 class SubmissionSerializer(CalendarModelSerializer):
@@ -260,7 +330,7 @@ class RoomMiniSerializer(CalendarModelSerializer):
        
 
 class ClassesMiniSerialiser(CalendarModelSerializer):
-    calendar_module = "classes"
+    calendar_module = "batches"
     # # student=StudentsSerializer(many=True,read_only=True)
     roomOfClass = serializers.PrimaryKeyRelatedField(
         queryset=RoomOfClass.objects.all(), required=False, allow_null=True
@@ -275,7 +345,7 @@ class ClassesMiniSerialiser(CalendarModelSerializer):
 
 
 class ClassesListSerializer(CalendarModelSerializer):
-    calendar_module = "classes"
+    calendar_module = "batches"
     roomOfClass_details = RoomMiniSerializer(source="roomOfClass", read_only=True)
     teachers = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     teachers_details = serializers.SerializerMethodField()
@@ -320,16 +390,39 @@ class EnrollmentSerializer(CalendarModelSerializer):
     student_name = serializers.CharField(source="student.name", read_only=True)
     course_name = serializers.CharField(source="course.name", read_only=True)
     batch_name = serializers.CharField(source="batch.name", read_only=True)
+    batch_details = ClassesMiniSerialiser(source="batch", read_only=True)
 
     class Meta:
         model = Enrollment
         fields = "__all__"
-        read_only_fields = ["tenant", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["tenant", "created_by", "created_at", "updated_at", "is_archived"]
+        extra_kwargs = {"course": {"required": False}}
+        validators = []
 
-    def validate_student(self, student):
-        if not is_active_student(student):
-            raise serializers.ValidationError("Only active students can be enrolled in a class.")
-        return student
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request:
+            for name, model in (("student", Students), ("batch", Classes), ("course", Course)):
+                self.fields[name].queryset = model.objects.filter(tenant=request.user.tenant)
+
+    def validate(self, attrs):
+        student = attrs.get("student", getattr(self.instance, "student", None))
+        batch = attrs.get("batch", getattr(self.instance, "batch", None))
+        if self.instance:
+            for field in ("student", "batch", "course", "enrollment_date"):
+                if field in attrs and attrs[field] != getattr(self.instance, field):
+                    raise serializers.ValidationError({field: "Enrollment identity and start date cannot be changed. Use promotion or transfer for a batch change."})
+        if student and batch:
+            try:
+                attrs["course"] = validate_enrollment(
+                    tenant=student.tenant, student=student, batch=batch,
+                    course=attrs.get("course", getattr(self.instance, "course", None)),
+                    status=attrs.get("status", getattr(self.instance, "status", Enrollment.Status.ACTIVE)), instance=self.instance,
+                )
+            except ModelValidationError as exc:
+                raise serializers.ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages)
+        return attrs
 
 
 class PromotionHistorySerializer(CalendarModelSerializer):
@@ -368,7 +461,8 @@ class PromotionHistorySerializer(CalendarModelSerializer):
 
 
 class PromotionCreateSerializer(serializers.Serializer):
-    student = serializers.IntegerField()
+    student = serializers.IntegerField(min_value=1)
+    source_enrollment = serializers.IntegerField(min_value=1, required=False)
     new_batch = serializers.IntegerField()
     promotion_date = ShamsiDateField(required=False)
     remarks = serializers.CharField(required=False, allow_blank=True)
@@ -383,7 +477,7 @@ class StudentsSerializer(CalendarModelSerializer):
     email = serializers.EmailField(source="user.email", required=False, allow_blank=True)
     phone = serializers.CharField(source="user.phone", required=False, allow_blank=True)
     user_is_active = serializers.BooleanField(source="user.is_active", read_only=True)
-    attendances=AttendanceSerializer(many=True,read_only=True)
+    attendances=serializers.SerializerMethodField()
     marks=MarksSerializer(many=True,read_only=True)
     current_enrollments=serializers.SerializerMethodField()
     previous_enrollments=serializers.SerializerMethodField()
@@ -403,11 +497,17 @@ class StudentsSerializer(CalendarModelSerializer):
         ]
         read_only_fields = ["name", "role_number", "student_number", "student_number_display", "enrollment_date", "is_archived"]
 
+    def get_attendances(self, obj):
+        rows = [row for row in obj.attendances.all() if row.is_marked]
+        return AttendanceSerializer(rows, many=True, context=self.context).data
+
     def get_current_enrollments(self, obj):
-        return EnrollmentSerializer(obj.enrollments.filter(active_enrollment_q()), many=True).data
+        enrollments = obj.enrollments.filter(active_enrollment_q()).select_related("course", "batch__course", "batch__roomOfClass")
+        return EnrollmentSerializer(enrollments, many=True, context=self.context).data
 
     def get_previous_enrollments(self, obj):
-        return EnrollmentSerializer(obj.enrollments.exclude(active_enrollment_q()), many=True).data
+        enrollments = obj.enrollments.exclude(active_enrollment_q()).select_related("course", "batch__course", "batch__roomOfClass")
+        return EnrollmentSerializer(enrollments, many=True, context=self.context).data
 
     def get_billing_total(self, obj):
         return getattr(obj, "billing_total", 0) or 0
@@ -599,7 +699,7 @@ class UserSerializer(CalendarModelSerializer):
         fields = ['id', 'username', 'role', 'role_slug', 'teacher_profile', 'student_profile']
 
 class ClassesSerializer(CalendarModelSerializer):
-    calendar_module = "classes"
+    calendar_module = "batches"
     enrollments=serializers.SerializerMethodField()
     roomOfClass = serializers.PrimaryKeyRelatedField(
         queryset=RoomOfClass.objects.all(), required=False, allow_null=True
@@ -634,7 +734,7 @@ class ClassesSerializer(CalendarModelSerializer):
 
 
 class CourseSerializer(CalendarModelSerializer):
-    calendar_module = "classes"
+    calendar_module = "batches"
     batches = ClassesMiniSerialiser(many=True, read_only=True)
     batch_count = serializers.SerializerMethodField()
     active_student_count = serializers.SerializerMethodField()
@@ -781,9 +881,21 @@ class AdmissionAccountSerializer(serializers.Serializer):
 
 
 class AdmissionAcademicSerializer(serializers.Serializer):
-    batch = serializers.IntegerField()
+    batch = serializers.IntegerField(min_value=1, required=False)
+    batches = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, allow_empty=False)
     enrollment_date = ShamsiDateField(required=False)
-    status = serializers.CharField(default="active")
+    status = serializers.ChoiceField(choices=Enrollment.Status.choices, default="active")
+
+    def validate(self, attrs):
+        if bool(attrs.get("batch")) == bool(attrs.get("batches")):
+            raise serializers.ValidationError("Provide a batch or a list of batches.")
+        ids = attrs.get("batches") or [attrs["batch"]]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError({"batches": "Select each batch only once."})
+        request = self.context.get("request")
+        if request and Classes.objects.filter(tenant=request.user.tenant, pk__in=ids).count() != len(ids):
+            raise serializers.ValidationError({"batches": "Select batches belonging to this institution."})
+        return attrs
 
 class AdmissionSerializer(serializers.Serializer):
     student = AdmissionStudentSerializer()

@@ -75,6 +75,10 @@ def is_student_slug(role_or_slug):
     return normalized_role_slug(role_or_slug) == "student"
 
 
+def is_teacher_slug(role_or_slug):
+    return normalized_role_slug(role_or_slug) == "teacher"
+
+
 def is_fixed_permission_role(role_or_slug):
     return is_super_admin_slug(role_or_slug) or is_student_slug(role_or_slug)
 
@@ -147,33 +151,33 @@ def migrate_legacy_classes_permissions(permissions, tenant=None):
 
 def get_or_create_system_role(tenant, role_name, user=None):
     slug = slugify(role_name)
-    role = Role.objects.filter(tenant=tenant, slug=slug).order_by("id").first()
-    if role:
-        updates = []
-        expected_name = role_name.replace("_", " ").title()
-        if not role.name:
-            role.name = expected_name
-            updates.append("name")
-        if not role.is_system:
-            role.is_system = True
-            updates.append("is_system")
-        if user and not role.created_by_id:
-            role.created_by = user
-            updates.append("created_by")
-        if updates:
-            role.save(update_fields=updates)
-        return role, False
-    return Role.objects.create(
+    # Existing roles keep their identity, settings and account relationships.
+    return Role.objects.get_or_create(
         tenant=tenant,
         slug=slug,
-        name=role_name.replace("_", " ").title(),
-        is_system=True,
-        created_by=user,
-    ), True
+        defaults={
+            "name": role_name.replace("_", " ").title(),
+            "is_system": True,
+            "created_by": user,
+            "default_dashboard": "/teacher/dashboard" if slug == "teacher" else "",
+            "description": "Default role for teacher accounts. Permissions can be customized." if slug == "teacher" else "",
+        },
+    )
+
+
+def ensure_default_roles(permissions, tenant=None, user=None, *, reset_existing=False):
+    for role_name, codes in SYSTEM_ROLE_PERMISSIONS.items():
+        role, created = get_or_create_system_role(tenant, role_name, user)
+        if not created and not reset_existing:
+            continue
+        if codes == ["*"]:
+            role.permissions.set(permissions.values())
+        else:
+            role.permissions.set([permissions[code] for code in codes if code in permissions])
 
 
 @transaction.atomic
-def seed_permissions_and_roles(tenant=None, user=None, migrate_legacy=True):
+def seed_permissions_and_roles(tenant=None, user=None, migrate_legacy=True, *, preserve_existing=True):
     permissions = {}
     for module, actions in MODULE_ACTIONS.items():
         for action in actions:
@@ -191,37 +195,20 @@ def seed_permissions_and_roles(tenant=None, user=None, migrate_legacy=True):
     if migrate_legacy:
         migrate_legacy_classes_permissions(permissions, tenant)
 
-    for role_name, codes in SYSTEM_ROLE_PERMISSIONS.items():
-        role, _ = get_or_create_system_role(tenant, role_name, user)
-        if codes == ["*"]:
-            role.permissions.set(permissions.values())
-        else:
-            role.permissions.set([permissions[code] for code in codes if code in permissions])
+    ensure_default_roles(permissions, tenant, user, reset_existing=not preserve_existing)
     return permissions
 
 
-def sync_wildcard_role_permissions(permissions, tenant=None):
-    wildcard_slugs = [slugify(role_name) for role_name, codes in SYSTEM_ROLE_PERMISSIONS.items() if codes == ["*"]]
-    roles = Role.objects.filter(slug__in=wildcard_slugs)
-    if tenant is not None:
-        roles = roles.filter(tenant=tenant)
-    for role in roles:
-        existing_ids = set(role.permissions.values_list("id", flat=True))
-        missing = [permission for permission in permissions.values() if permission.id not in existing_ids]
-        if missing:
-            role.permissions.add(*missing)
-
-
+@transaction.atomic
 def seed_missing_permissions(tenant=None, user=None):
     if permissions_are_seeded():
         permissions = {
             permission.code: permission
             for permission in RBACPermission.objects.filter(code__in=expected_permission_codes())
         }
-        sync_wildcard_role_permissions(permissions, tenant)
+        ensure_default_roles(permissions, tenant, user)
         return permissions
-    permissions = seed_permissions_and_roles(tenant, user, migrate_legacy=False)
-    sync_wildcard_role_permissions(permissions, tenant)
+    permissions = seed_permissions_and_roles(tenant, user, migrate_legacy=False, preserve_existing=True)
     return permissions
 
 

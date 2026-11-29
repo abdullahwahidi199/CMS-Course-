@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useTheme } from "../../theme/useTheme";
 import { Navigate, useParams } from "react-router-dom";
 import { documentationArticles, getArticleBySlug } from "../../data/documentationContent";
 import DocumentationArticle from "./DocumentationArticle";
@@ -9,11 +10,7 @@ export default function DocumentationPage() {
   const { slug } = useParams();
   const [query, setQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("ems-docs-theme") === "dark");
-
-  useEffect(() => {
-    localStorage.setItem("ems-docs-theme", darkMode ? "dark" : "light");
-  }, [darkMode]);
+  const { isDark: darkMode, toggleTheme } = useTheme();
 
   if (!slug) {
     return <Navigate to={slugToPath(documentationArticles[0].slug)} replace />;
@@ -31,7 +28,7 @@ export default function DocumentationPage() {
       onSidebarOpen={() => setSidebarOpen(true)}
       onSidebarClose={() => setSidebarOpen(false)}
       darkMode={darkMode}
-      onDarkModeToggle={() => setDarkMode((value) => !value)}
+      onDarkModeToggle={toggleTheme}
     >
       <DocumentationArticle article={article} query={query} darkMode={darkMode} />
     </DocumentationLayout>

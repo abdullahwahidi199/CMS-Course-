@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
-import { FileDown, FileUp, Save, Send, SlidersHorizontal, X } from "lucide-react";
+import ToastMessage from "../shared/ToastMessage.jsx";
+import { useToastState } from "../../hooks/useToast.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FileDown, FileUp, Plus, Save, Send, SlidersHorizontal, X } from "lucide-react";
 import DataTable from "../shared/DataTable";
 import PageHeader from "../shared/PageHeader";
 import StatCard from "../shared/StatCard";
 import CalendarDatePicker from "../shared/CalendarDatePicker";
 import { apiCreate, apiDelete, apiGet, apiPost, apiUpdate, useApiResource } from "../../hooks/useApiResource";
 import { formatBatchLabel } from "../../utils/batchLabel";
+import { formatApiError } from "../../utils/apiErrors";
 
 const emptyForm = {
   course: "",
@@ -63,12 +66,20 @@ export default function AssessmentsPage() {
   const [minPercentage, setMinPercentage] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const formRef = useRef(null);
   const [selectedAssessment, setSelectedAssessment] = useState(null);
   const [students, setStudents] = useState([]);
+  const [entriesLoading, setEntriesLoading] = useState(false);
+  const [marksSaving, setMarksSaving] = useState(false);
   const [marks, setMarks] = useState({});
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (formOpen) formRef.current?.querySelector("select, input")?.focus();
+  }, [formOpen, editingId]);
 
   const activeAssessment = useMemo(
     () => assessments.results.find((item) => item.id === selectedAssessment?.id) || selectedAssessment,
@@ -94,22 +105,33 @@ export default function AssessmentsPage() {
   }, [assessmentSearch, assessments.results]);
 
   useEffect(() => {
+    let cancelled = false;
+    setStudents([]);
+    if (!activeAssessment?.batch && !activeAssessment?.course) { setEntriesLoading(false); return; }
+    setEntriesLoading(true);
     async function loadStudents() {
-      if (!activeAssessment?.batch) {
-        setStudents([]);
-        return;
-      }
-      const data = await apiGet(`/students/by-class/${activeAssessment.batch}/`);
-      setStudents(Array.isArray(data) ? data : data.results || []);
+      try {
+        const params = { operational: 1, ...(activeAssessment.batch ? { batch: activeAssessment.batch } : { course: activeAssessment.course }) };
+        let page = await apiGet("/enrollments/", params);
+        const rows = Array.isArray(page) ? page : [...(page.results || [])];
+        while (page.next) {
+          page = await apiGet(page.next);
+          rows.push(...(page.results || []));
+        }
+        if (!cancelled) setStudents(rows.map((enrollment) => ({ ...enrollment, name: enrollment.student_name })));
+      } catch (error) {
+        if (!cancelled) setFormError(formatApiError(error, "Could not load batch enrollments."));
+      } finally { if (!cancelled) setEntriesLoading(false); }
     }
     loadStudents();
-  }, [activeAssessment?.batch]);
+    return () => { cancelled = true; };
+  }, [activeAssessment?.id, activeAssessment?.batch, activeAssessment?.course]);
 
   useEffect(() => {
     if (!activeAssessment) return;
     const nextMarks = {};
     activeAssessment.results?.forEach((result) => {
-      nextMarks[result.student] = { marks_obtained: result.marks_obtained, remarks: result.remarks || "" };
+      nextMarks[result.enrollment] = { marks_obtained: result.marks_obtained, remarks: result.remarks || "" };
     });
     setMarks(nextMarks);
   }, [activeAssessment]);
@@ -155,6 +177,7 @@ export default function AssessmentsPage() {
         setMessage("Assessment created.");
       }
       resetForm();
+      setFormOpen(false);
       await assessments.refetch();
     } catch (error) {
       setFormError(error.response?.data ? JSON.stringify(error.response.data) : "Could not save assessment.");
@@ -164,6 +187,8 @@ export default function AssessmentsPage() {
   };
 
   const editAssessment = (assessment) => {
+    setFormOpen(true);
+    setFormError("");
     setEditingId(assessment.id);
     setForm({ ...emptyForm, ...assessment, course: assessment.course || "", batch: assessment.batch || "", teacher: assessment.teacher || "" });
   };
@@ -182,21 +207,18 @@ export default function AssessmentsPage() {
   };
 
   const saveMarks = async () => {
-    if (!activeAssessment) return;
+    if (!activeAssessment || entriesLoading || marksSaving) return;
     const rows = students
-      .filter((student) => marks[student.id]?.marks_obtained !== undefined && marks[student.id]?.marks_obtained !== "")
-      .map((student) => {
-        const enrollment = student.current_enrollments?.find((item) => Number(item.batch) === Number(activeAssessment.batch));
-        return { enrollment: enrollment?.id, ...marks[student.id] };
-      })
-      .filter((row) => row.enrollment);
-    if (!rows.length) {
-      setFormError("Enter at least one mark before saving.");
-      return;
-    }
-    await apiPost(`/v1/assessments/${activeAssessment.id}/bulk-results/`, { results: rows });
-    setMessage("Marks saved and rankings recalculated.");
-    await assessments.refetch();
+      .filter((enrollment) => marks[enrollment.id]?.marks_obtained !== undefined && marks[enrollment.id]?.marks_obtained !== "")
+      .map((enrollment) => ({ enrollment: enrollment.id, ...marks[enrollment.id] }));
+    if (!rows.length) { setFormError("Enter at least one mark before saving."); return; }
+    setMarksSaving(true); setFormError("");
+    try {
+      await apiPost(`/v1/assessments/${activeAssessment.id}/bulk-results/`, { results: rows });
+      setMessage("Marks saved for the selected enrollments.");
+      await assessments.refetch();
+    } catch (error) { setFormError(formatApiError(error, "Could not save marks.")); }
+    finally { setMarksSaving(false); }
   };
 
   const importMarks = (file) => {
@@ -208,11 +230,11 @@ export default function AssessmentsPage() {
         .split(/\r?\n/)
         .slice(1)
         .forEach((line) => {
-          const [studentId, mark, remarks = ""] = line.split(",");
-          if (studentId && mark) next[Number(studentId)] = { marks_obtained: mark.trim(), remarks: remarks.trim() };
+          const [enrollmentId, mark, remarks = ""] = line.split(",");
+          if (students.some((enrollment) => String(enrollment.id) === enrollmentId?.trim()) && mark) next[Number(enrollmentId)] = { marks_obtained: mark.trim(), remarks: remarks.trim() };
         });
       setMarks(next);
-      setMessage("Marks imported.");
+      setMessage("Marks imported for matching enrollment IDs. CSV columns: enrollment ID, marks, remarks.");
     };
     reader.readAsText(file);
   };
@@ -220,7 +242,7 @@ export default function AssessmentsPage() {
   const studentsForEntry = useMemo(() => {
     const normalized = entrySearch.trim().toLowerCase();
     if (!normalized) return students;
-    return students.filter((student) => [student.name, student.role_number, student.student_number].join(" ").toLowerCase().includes(normalized));
+    return students.filter((student) => [student.name, student.course_name, student.batch_name, student.id].join(" ").toLowerCase().includes(normalized));
   }, [entrySearch, students]);
 
   const resultRows = useMemo(() => {
@@ -261,6 +283,7 @@ export default function AssessmentsPage() {
   const resultColumns = [
     { key: "rank", label: "Rank" },
     { key: "student_name", label: "Student" },
+    { key: "batch_name", label: "Batch", render: (row) => formatBatchLabel(row) },
     { key: "marks_obtained", label: "Marks" },
     { key: "percentage", label: "Percent" },
     { key: "grade", label: "Grade" },
@@ -269,9 +292,25 @@ export default function AssessmentsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Assessments" description="Create exams, enter marks, publish results, and track performance." />
-      {message ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div> : null}
-      {formError ? <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{formError}</div> : null}
+      <PageHeader
+        title="Assessments"
+        description="Create exams, enter marks, publish results, and track performance."
+        actions={
+          <button
+            type="button"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-cyan-700 px-3 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60"
+            aria-expanded={formOpen}
+            aria-controls="assessment-form"
+            disabled={saving}
+            onClick={() => setFormOpen((current) => !current)}
+          >
+            {formOpen ? <X size={16} /> : <Plus size={16} />}
+            {formOpen ? "Close form" : "New assessment"}
+          </button>
+        }
+      />
+
+      {formError ? <ToastMessage message={formError} type="error" /> : null}
 
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard title="Published Exams" value={stats.published} accent="border-emerald-500" />
@@ -279,6 +318,59 @@ export default function AssessmentsPage() {
         <StatCard title="Saved Results" value={stats.graded} accent="border-cyan-600" />
         <StatCard title="Average Score" value={`${stats.average.toFixed(1)}%`} accent="border-violet-500" />
       </div>
+
+      {formOpen && <form id="assessment-form" ref={formRef} aria-labelledby="assessment-form-title" className="rounded-md bg-white p-4 shadow-sm" onSubmit={saveAssessment}>
+        <h2 id="assessment-form-title" className="mb-4 text-sm font-semibold text-gray-900">{editingId ? "Edit assessment" : "Create assessment"}</h2>
+        <div className="grid gap-4 md:grid-cols-4">
+          <Field label="Batch">
+            <select className={inputClass()} value={form.batch} onChange={(event) => {
+              const batch = classes.results.find((item) => Number(item.id) === Number(event.target.value));
+              setForm((current) => ({ ...current, batch: event.target.value, course: batch?.course || "" }));
+            }}>
+              <option value="">Select batch</option>
+              {classes.results.map((item) => <option key={item.id} value={item.id}>{formatBatchLabel(item)}</option>)}
+            </select>
+          </Field>
+          <Field label="Teacher">
+            <select className={inputClass()} value={form.teacher} onChange={(event) => setValue("teacher", event.target.value)}>
+              <option value="">Select teacher</option>
+              {teachers.results.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.full_name}</option>)}
+            </select>
+          </Field>
+          <Field label="Title">
+            <input className={inputClass()} value={form.title} onChange={(event) => setValue("title", event.target.value)} />
+          </Field>
+          <Field label="Type">
+            <select className={inputClass()} value={form.assessment_type} onChange={(event) => setValue("assessment_type", event.target.value)}>
+              {assessmentTypes.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}
+            </select>
+          </Field>
+          <Field label="Assessment Date">
+            <CalendarDatePicker module="assessments" className={inputClass()} value={form.assessment_date} onChange={(value) => setValue("assessment_date", value)} />
+          </Field>
+          <Field label="Maximum Marks">
+            <input type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setValue("maximum_marks", event.target.value)} />
+          </Field>
+          <Field label="Passing Marks">
+            <input type="number" min="0" className={inputClass()} value={form.passing_marks} onChange={(event) => setValue("passing_marks", event.target.value)} />
+          </Field>
+          <Field label="Status">
+            <select className={inputClass()} value={form.status} onChange={(event) => setValue("status", event.target.value)}>
+              {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label="Description">
+          <textarea className={`${inputClass()} mt-1`} rows="2" value={form.description} onChange={(event) => setValue("description", event.target.value)} />
+        </Field>
+        <div className="mt-4 flex gap-2">
+          <button className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={saving}>
+            <Save size={16} /> {editingId ? "Update" : "Create"}
+          </button>
+          <button type="button" className="rounded-md border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700" onClick={resetForm} disabled={saving}>Reset</button>
+          <button type="button" className="rounded-md px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100" disabled={saving} onClick={() => { resetForm(); setFormOpen(false); }}>Cancel</button>
+        </div>
+      </form>}
 
       <section className="rounded-md bg-white p-4 shadow-sm">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -353,56 +445,7 @@ export default function AssessmentsPage() {
         </div>
       </section>
 
-      <form className="rounded-md bg-white p-4 shadow-sm" onSubmit={saveAssessment}>
-        <div className="grid gap-4 md:grid-cols-4">
-          <Field label="Batch">
-            <select className={inputClass()} value={form.batch} onChange={(event) => {
-              const batch = classes.results.find((item) => Number(item.id) === Number(event.target.value));
-              setForm((current) => ({ ...current, batch: event.target.value, course: batch?.course || "" }));
-            }}>
-              <option value="">Select batch</option>
-              {classes.results.map((item) => <option key={item.id} value={item.id}>{formatBatchLabel(item)}</option>)}
-            </select>
-          </Field>
-          <Field label="Teacher">
-            <select className={inputClass()} value={form.teacher} onChange={(event) => setValue("teacher", event.target.value)}>
-              <option value="">Select teacher</option>
-              {teachers.results.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.full_name}</option>)}
-            </select>
-          </Field>
-          <Field label="Title">
-            <input className={inputClass()} value={form.title} onChange={(event) => setValue("title", event.target.value)} />
-          </Field>
-          <Field label="Type">
-            <select className={inputClass()} value={form.assessment_type} onChange={(event) => setValue("assessment_type", event.target.value)}>
-              {assessmentTypes.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}
-            </select>
-          </Field>
-          <Field label="Assessment Date">
-            <CalendarDatePicker module="assessments" className={inputClass()} value={form.assessment_date} onChange={(value) => setValue("assessment_date", value)} />
-          </Field>
-          <Field label="Maximum Marks">
-            <input type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setValue("maximum_marks", event.target.value)} />
-          </Field>
-          <Field label="Passing Marks">
-            <input type="number" min="0" className={inputClass()} value={form.passing_marks} onChange={(event) => setValue("passing_marks", event.target.value)} />
-          </Field>
-          <Field label="Status">
-            <select className={inputClass()} value={form.status} onChange={(event) => setValue("status", event.target.value)}>
-              {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
-            </select>
-          </Field>
-        </div>
-        <Field label="Description">
-          <textarea className={`${inputClass()} mt-1`} rows="2" value={form.description} onChange={(event) => setValue("description", event.target.value)} />
-        </Field>
-        <div className="mt-4 flex gap-2">
-          <button className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={saving}>
-            <Save size={16} /> {editingId ? "Update" : "Create"}
-          </button>
-          <button type="button" className="rounded-md border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700" onClick={resetForm}>Reset</button>
-        </div>
-      </form>
+
 
       <DataTable
         title="Assessment Register"
@@ -428,14 +471,14 @@ export default function AssessmentsPage() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-semibold text-gray-900">{activeAssessment.title} Marks</h3>
-                <p className="text-sm text-gray-500">{students.length} students loaded from {activeAssessment.course_name}</p>
+                <p className="text-sm text-gray-500">{entriesLoading ? "Loading enrollments..." : `${students.length} enrollments loaded from ${activeAssessment.course_name || "this batch"}`}</p>
               </div>
               <div className="flex gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700">
                   <FileUp size={16} /> Import
-                  <input type="file" accept=".csv,.xls,.xlsx" className="hidden" onChange={(event) => importMarks(event.target.files?.[0])} />
+                  <input type="file" accept=".csv" className="hidden" onChange={(event) => importMarks(event.target.files?.[0])} />
                 </label>
-                <button className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-3 py-2 text-sm font-semibold text-white" onClick={saveMarks}>
+                <button disabled={entriesLoading || marksSaving} className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={saveMarks}>
                   <Send size={16} /> Save Marks
                 </button>
               </div>
@@ -458,7 +501,7 @@ export default function AssessmentsPage() {
                 <tbody className="divide-y divide-gray-100">
                   {studentsForEntry.map((student) => (
                     <tr key={student.id}>
-                      <td className="px-3 py-2">{student.name}</td>
+                      <td className="px-3 py-2">{student.name}<span className="block text-xs text-gray-500">{formatBatchLabel(student)} - Enrollment #{student.id}</span></td>
                       <td className="px-3 py-2">
                         <input className={inputClass()} type="number" min="0" max={activeAssessment.maximum_marks} value={marks[student.id]?.marks_obtained || ""} onChange={(event) => setMarks((current) => ({ ...current, [student.id]: { ...current[student.id], marks_obtained: event.target.value } }))} />
                       </td>

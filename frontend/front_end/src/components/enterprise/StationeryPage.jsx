@@ -1,4 +1,6 @@
-import { useContext, useMemo, useState } from "react";
+import ToastMessage from "../shared/ToastMessage.jsx";
+import CreateFormSection from "../shared/CreateFormSection";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -29,6 +31,9 @@ import {
   useApiResource,
 } from "../../hooks/useApiResource";
 import ReceiptPrintModal from "./ReceiptPrintModal";
+import PosSection from "./stationery/StationeryPos";
+import { calculateSaleTotals, validateSale } from "./stationery/posUtils";
+import { formatApiError } from "../../utils/apiErrors";
 
 const categories = [
   "books",
@@ -84,60 +89,23 @@ function Field({ label, children }) {
   );
 }
 
-function Toast({ toast, onClose }) {
-  if (!toast?.text) return null;
-  return (
-    <div
-      className={cx(
-        "fixed right-4 top-4 z-50 flex max-w-sm items-start gap-3 rounded-md border p-3 text-sm shadow-lg",
-        toast.type === "error"
-          ? "border-red-200 bg-red-50 text-red-700"
-          : "border-emerald-200 bg-emerald-50 text-emerald-700",
-      )}
-    >
-      <span className="font-medium">{toast.text}</span>
-      <button
-        onClick={onClose}
-        className="rounded p-1 hover:bg-white/60"
-        aria-label="Close notification"
-      >
-        <X size={14} />
-      </button>
-    </div>
-  );
+function Toast({ toast }) {
+  return <ToastMessage message={toast?.text} type={toast?.type || "success"} eventKey={toast} />;
 }
 
 function ConfirmModal({ state, onCancel, onConfirm }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (!state) return;
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, [state]);
   if (!state) return null;
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
-        <div className="flex items-start gap-3">
-          <span className="rounded-full bg-red-50 p-2 text-red-600">
-            <AlertTriangle size={20} />
-          </span>
-          <div>
-            <h3 className="font-semibold text-slate-900">{state.title}</h3>
-            <p className="mt-1 text-sm text-slate-500">{state.description}</p>
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            className="rounded-md border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-          <button
-            className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white"
-            onClick={onConfirm}
-          >
-            Confirm
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  return <dialog ref={dialog} className="stationery-confirm-dialog" aria-label={state.title} onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+    <div className="flex items-start gap-3"><span className="rounded-lg bg-red-50 p-2 text-red-600"><AlertTriangle size={20} /></span><div><h3 className="font-semibold text-slate-900">{state.title}</h3><p className="mt-1 text-sm leading-6 text-slate-500">{state.description}</p></div></div>
+    <div className="mt-5 flex justify-end gap-2"><button type="button" className="rounded-md border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={onCancel}>Cancel</button><button type="button" className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white" onClick={onConfirm}>{state.confirmLabel || "Confirm"}</button></div>
+  </dialog>;
 }
 
 function SkeletonPanel() {
@@ -159,79 +127,18 @@ function EmptyState({ title, description }) {
   );
 }
 
-function StationeryBreadcrumbs({ active }) {
-  return (
-    <nav className="flex items-center gap-1 text-sm text-slate-500">
-      <Link to="/admin/dashboard" className="hover:text-cyan-700">
-        Dashboard
-      </Link>
-      <ChevronRight size={14} />
-      <Link
-        to="/admin/dashboard/stationery/dashboard"
-        className="hover:text-cyan-700"
-      >
-        Stationery
-      </Link>
-      <ChevronRight size={14} />
-      <span className="font-medium text-slate-700">{active}</span>
-    </nav>
-  );
-}
+
 
 function StationeryShell({ activePath, children }) {
-  const active =
-    stationerNav.find((item) => item.path === activePath) || stationerNav[0];
-
-  return (
-    <div className="pb-20 lg:pb-0">
-      <div className="mb-4">
-        <StationeryBreadcrumbs active={active.label} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="sticky top-4 hidden self-start rounded-md border border-slate-200 bg-white p-2 shadow-sm lg:block">
-          {stationerNav.map((item) => {
-            const Icon = item.icon;
-            const isActive = item.path === activePath;
-            return (
-              <Link
-                key={item.path}
-                to={`/admin/dashboard/stationery/${item.path}`}
-                className={cx(
-                  "mb-1 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold",
-                  isActive
-                    ? "bg-cyan-50 text-cyan-800"
-                    : "text-slate-600 hover:bg-slate-50",
-                )}
-              >
-                <Icon size={18} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </aside>
-        <div className="min-w-0">{children}</div>
-      </div>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 py-2 shadow-lg backdrop-blur lg:hidden">
-        {stationerNav.map((item) => {
-          const Icon = item.icon;
-          const isActive = item.path === activePath;
-          return (
-            <Link
-              key={item.path}
-              to={`/admin/dashboard/stationery/${item.path}`}
-              className={cx(
-                "flex flex-col items-center gap-1 rounded-md px-1 py-1 text-[11px] font-semibold",
-                isActive ? "text-cyan-700" : "text-slate-500",
-              )}
-            >
-              <Icon size={18} />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+  return <div className="stationery-workspace">
+    <div className="stationery-module-bar"><div className="stationery-module-title"><span><Boxes size={19} /></span><div><h2>Stationery</h2><p>Products, stock & sales</p></div></div>
+      <nav className="stationery-module-nav" aria-label="Stationery navigation">{stationerNav.map(({ label, path, icon: Icon }) => <Link key={path} to={`/admin/dashboard/stationery/${path}`} className={path === activePath ? "is-active" : undefined} aria-current={path === activePath ? "page" : undefined}><Icon size={15} aria-hidden="true" /><span>{label}</span></Link>)}</nav>
     </div>
-  );
+    {children}
+    <nav className="stationery-mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 py-2 shadow-lg backdrop-blur lg:hidden" aria-label="Stationery mobile navigation">
+      {stationerNav.map(({ label, path, icon: Icon }) => <Link key={path} to={`/admin/dashboard/stationery/${path}`} className={cx("flex flex-col items-center gap-1 rounded-md px-1 py-1 text-[11px] font-semibold", path === activePath ? "text-cyan-700" : "text-slate-500")} aria-current={path === activePath ? "page" : undefined}><Icon size={18} aria-hidden="true" /><span className="truncate">{label}</span></Link>)}
+    </nav>
+  </div>;
 }
 
 function MiniList({ title, rows, empty }) {
@@ -690,10 +597,17 @@ function ProductsSection({ state, actions }) {
 }
 
 function StockForm({ type, title, items, stockMove, setStockMove, onSubmit }) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   return (
-    <form
+    <CreateFormSection label={title} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form
       className="rounded-md bg-white p-4 shadow-sm"
-      onSubmit={(event) => onSubmit(event, type)}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try { if (await onSubmit(event, type)) setCreateOpen(false); }
+        finally { setSaving(false); }
+      }}
     >
       <h3 className="font-semibold text-slate-900">{title}</h3>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -748,7 +662,7 @@ function StockForm({ type, title, items, stockMove, setStockMove, onSubmit }) {
       <button className="mt-4 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white">
         Save {title}
       </button>
-    </form>
+    </form></CreateFormSection>
   );
 }
 
@@ -858,307 +772,8 @@ function StockSection({ state, actions }) {
   );
 }
 
-function PosSection({ state, actions }) {
-  const {
-    items,
-    cart,
-    setCart,
-    sale,
-    setSale,
-    saleTotal,
-    posQuery,
-    setPosQuery,
-  } = state;
-  const { addToCart, completeSale, setShowReceipt, lastSale } = actions;
 
-  const query = posQuery.trim().toLowerCase();
 
-  const visibleItems = items.results.filter((item) =>
-    `${item.item_name} ${item.sku} ${item.barcode}`
-      .toLowerCase()
-      .includes(query),
-  );
-
-  const totalUnits = cart.reduce(
-    (total, line) => total + (Number(line.quantity) || 0),
-    0,
-  );
-
-  const updateQuantity = (itemId, nextQuantity) => {
-    setCart((current) =>
-      current.map((line) => {
-        if (line.item !== itemId) return line;
-
-        const available = Number(line.available);
-        const maxQuantity = Number.isFinite(available) ? available : Infinity;
-
-        return {
-          ...line,
-          quantity: Math.max(1, Math.min(maxQuantity, nextQuantity)),
-        };
-      }),
-    );
-  };
-
-  const removeFromCart = (itemId) => {
-    setCart((current) => current.filter((line) => line.item !== itemId));
-  };
-
-  if (items.loading) return <SkeletonPanel />;
-
-  return (
-    <div className="flex min-h-0 flex-col gap-4 xl:h-[calc(100dvh-2rem)]">
-      <PageHeader
-        title="Sales / POS"
-        description="Search products, build an order, and checkout without losing your cart or totals."
-      />
-
-      <form
-        className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:overflow-hidden"
-        onSubmit={completeSale}
-      >
-        {/* Products */}
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-md bg-white shadow-sm">
-          <div className="shrink-0 border-b border-slate-100 p-4">
-            <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm focus-within:border-cyan-600 focus-within:ring-2 focus-within:ring-cyan-100">
-              <Search size={16} className="text-slate-400" />
-              <span className="sr-only">Search products</span>
-              <input
-                className="w-full outline-none"
-                value={posQuery}
-                onChange={(event) => setPosQuery(event.target.value)}
-                placeholder="Scan barcode or search product"
-                autoComplete="off"
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:grid-cols-3">
-            {!visibleItems.length ? (
-              <div className="col-span-full rounded-md border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
-                No products match “{posQuery}”.
-              </div>
-            ) : (
-              visibleItems.map((item) => {
-                const outOfStock = Number(item.quantity) <= 0;
-
-                return (
-                  <button
-                    type="button"
-                    key={item.id}
-                    disabled={outOfStock}
-                    className="rounded-md border border-slate-200 p-3 text-left transition hover:border-cyan-500 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-50"
-                    onClick={() => addToCart(item)}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-slate-900">
-                        {item.item_name}
-                      </p>
-
-                      {outOfStock && (
-                        <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">
-                          Out
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.barcode || item.sku || "No barcode"} · Stock{" "}
-                      {item.quantity}
-                    </p>
-
-                    <p className="mt-3 text-lg font-bold text-cyan-700">
-                      {money(item.selling_price)}
-                    </p>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </section>
-
-        {/* Cart */}
-        <aside className="flex min-h-0 flex-col rounded-md bg-white shadow-sm xl:overflow-hidden">
-          <div className="shrink-0 border-b border-slate-100 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold text-slate-900">Cart</h3>
-                <p className="text-sm text-slate-500">
-                  {cart.length} {cart.length === 1 ? "line" : "lines"} ·{" "}
-                  {totalUnits} {totalUnits === 1 ? "item" : "items"}
-                </p>
-              </div>
-
-              {cart.length > 0 && (
-                <span className="rounded-full bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-700">
-                  {money(saleTotal)}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* This uses all remaining sidebar height on desktop */}
-          <div className="p-3 sm:p-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-            {!cart.length ? (
-              <p className="rounded-md border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
-                Tap products to build an order.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {cart.map((line) => {
-                  const quantity = Number(line.quantity) || 1;
-                  const available = Number(line.available);
-                  const atMinimum = quantity <= 1;
-                  const atMaximum =
-                    Number.isFinite(available) && quantity >= available;
-
-                  return (
-                    <div
-                      key={line.item}
-                      className="flex items-center gap-2 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className="truncate text-sm font-semibold text-slate-900"
-                          title={line.item_name}
-                        >
-                          {line.item_name}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {money(line.price)} each
-                        </p>
-                      </div>
-
-                      <div className="inline-flex shrink-0 items-center rounded-md border border-slate-200">
-                        <button
-                          type="button"
-                          disabled={atMinimum}
-                          aria-label={`Decrease ${line.item_name} quantity`}
-                          className="grid h-8 w-8 place-items-center text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
-                          onClick={() =>
-                            updateQuantity(line.item, quantity - 1)
-                          }
-                        >
-                          −
-                        </button>
-
-                        <span className="grid h-8 min-w-8 place-items-center border-x border-slate-200 px-1 text-sm font-semibold text-slate-800">
-                          {quantity}
-                        </span>
-
-                        <button
-                          type="button"
-                          disabled={atMaximum}
-                          aria-label={`Increase ${line.item_name} quantity`}
-                          className="grid h-8 w-8 place-items-center text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
-                          onClick={() =>
-                            updateQuantity(line.item, quantity + 1)
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      <p className="w-20 shrink-0 text-right text-sm font-bold text-slate-900">
-                        {money(Number(line.price) * quantity)}
-                      </p>
-
-                      <button
-                        type="button"
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600"
-                        onClick={() => removeFromCart(line.item)}
-                        aria-label={`Remove ${line.item_name}`}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Always visible on desktop */}
-          <div className="shrink-0 space-y-3 border-t border-slate-100 bg-white p-4">
-            <details className="rounded-md border border-slate-200">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium text-slate-700">
-                <span>Discount & tax</span>
-                <span className="text-xs font-normal text-slate-400">
-                  Order adjustments
-                </span>
-              </summary>
-
-              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
-                <Field label="Discount">
-                  <input
-                    className={inputClass()}
-                    type="number"
-                    min="0"
-                    value={sale.discount}
-                    onChange={(event) =>
-                      setSale({ ...sale, discount: event.target.value })
-                    }
-                  />
-                </Field>
-
-                <Field label="Tax">
-                  <input
-                    className={inputClass()}
-                    type="number"
-                    min="0"
-                    value={sale.tax}
-                    onChange={(event) =>
-                      setSale({ ...sale, tax: event.target.value })
-                    }
-                  />
-                </Field>
-              </div>
-            </details>
-
-            <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 text-sm font-medium text-slate-700">
-              <span>Payment</span>
-              <select
-                className={inputClass()}
-                value={sale.payment_status}
-                onChange={(event) =>
-                  setSale({ ...sale, payment_status: event.target.value })
-                }
-              >
-                <option value="paid">Paid</option>
-                <option value="pending">Pending</option>
-                <option value="partial">Partial</option>
-              </select>
-            </label>
-
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-lg font-bold text-slate-900">
-              <span>Total</span>
-              <span>{money(saleTotal)}</span>
-            </div>
-
-            <button
-              type="submit"
-              disabled={!cart.length}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-cyan-700 px-4 py-4 text-base font-bold text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ShoppingCart size={18} />
-              Checkout
-            </button>
-
-            <button
-              type="button"
-              className="flex w-full items-center justify-center gap-2 rounded-md border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-              onClick={() => setShowReceipt(true)}
-              disabled={!lastSale}
-            >
-              <Printer size={16} />
-              Reprint Last Receipt
-            </button>
-          </div>
-        </aside>
-      </form>
-    </div>
-  );
-}
 function SalesSection({ state, actions }) {
   const {
     purchases,
@@ -1257,7 +872,7 @@ function BarRows({ rows }) {
             <span>{row.label}</span>
             <span>{row.display ?? row.value}</span>
           </div>
-          <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div
               className="h-full rounded-full bg-cyan-600"
               style={{
@@ -1353,10 +968,12 @@ function ReportsSection({ state }) {
 }
 
 export default function StationeryPage() {
-  const items = useApiResource("/v1/stationery-items/");
+  const items = useApiResource("/v1/stationery-items/", { fetchAllPages: true });
   const purchases = useApiResource("/v1/stationery-purchases/");
   const transactions = useApiResource("/v1/inventory-transactions/");
-  const { tenant } = useContext(AuthContext);
+  const { tenant, can } = useContext(AuthContext);
+  const canSell = can("stationery.create");
+  const currency = tenant?.currency || "AFN";
   const location = useLocation();
   const activePath = location.pathname.split("/").filter(Boolean).at(-1);
 
@@ -1379,6 +996,8 @@ export default function StationeryPage() {
     payment_status: "paid",
   });
   const [cart, setCart] = useState([]);
+  const [saleSaving, setSaleSaving] = useState(false);
+  const salePending = useRef(false);
   const [productQuery, setProductQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [productPage, setProductPage] = useState(1);
@@ -1387,6 +1006,12 @@ export default function StationeryPage() {
   const [salesDate, setSalesDate] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [posQuery, setPosQuery] = useState("");
+
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), toast.type === "error" ? 8000 : 4000);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
 
   const today = new Date().toISOString().slice(0, 10);
   const lowStockItems = items.results.filter(
@@ -1445,17 +1070,7 @@ export default function StationeryPage() {
     return dateOk && paymentOk;
   });
 
-  const saleTotal =
-    cart.reduce(
-      (total, line) =>
-        total +
-        Number(line.price) * Number(line.quantity) -
-        Number(line.discount || 0) +
-        Number(line.tax || 0),
-      0,
-    ) -
-    Number(sale.discount || 0) +
-    Number(sale.tax || 0);
+  const saleTotal = calculateSaleTotals(cart, sale).total;
 
   const notify = (text, type = "success") => setToast({ text, type });
 
@@ -1548,87 +1163,75 @@ export default function StationeryPage() {
       notify("Stock movement saved.");
       setStockMove({ item: "", quantity: "1", unit_price: "0", notes: "" });
       await Promise.all([items.refetch(), transactions.refetch()]);
+      return true;
     } catch (err) {
       notify(err.response?.data?.detail || "Could not move stock.", "error");
     }
   };
 
   const addToCart = (item) => {
-    if (Number(item.quantity) <= 0) {
+    const available = Number(item.quantity || 0);
+    if (available <= 0) {
       notify("This item is out of stock.", "error");
-      return;
+      return false;
+    }
+    const selected = cart.find((line) => line.item === item.id);
+    if (selected && Number(selected.quantity) >= available) {
+      notify(`All available ${item.item_name} stock is already in the sale.`, "error");
+      return false;
     }
     setCart((current) => {
       const existing = current.find((line) => line.item === item.id);
-      if (existing) {
-        return current.map((line) =>
-          line.item === item.id
-            ? {
-                ...line,
-                quantity: Math.min(line.quantity + 1, Number(item.quantity)),
-              }
-            : line,
-        );
-      }
-      return [
-        ...current,
-        {
-          item: item.id,
-          item_name: item.item_name,
-          quantity: 1,
-          price: item.selling_price,
-          discount: 0,
-          tax: 0,
-          available: Number(item.quantity),
-        },
-      ];
+      return existing
+        ? current.map((line) => line.item === item.id ? { ...line, quantity: Math.min(Number(line.quantity) + 1, available), available } : line)
+        : [...current, { item: item.id, item_name: item.item_name, quantity: 1, price: item.selling_price, discount: 0, tax: 0, available }];
     });
+    return true;
   };
 
-  const completeSale = async (event) => {
-    event.preventDefault();
-    if (!cart.length) {
-      notify("Add at least one item.", "error");
-      return;
-    }
-    const insufficient = cart.find(
-      (line) => Number(line.quantity) > Number(line.available),
-    );
-    if (insufficient) {
-      notify(`${insufficient.item_name} has insufficient stock.`, "error");
-      return;
-    }
+  const clearCart = () => setConfirmState({
+    title: "Clear this sale?",
+    confirmLabel: "Clear sale",
+    description: "Remove all selected products and order adjustments from the current sale.",
+    onConfirm: () => {
+      setCart([]);
+      setSale({ discount: "0", tax: "0", payment_status: "paid" });
+    },
+  });
+
+  const completeSale = async () => {
+    if (!canSell) return { success: false, error: "Your account does not have permission to create sales." };
+    const error = validateSale(cart, sale, items.results);
+    if (error) return { success: false, error };
+    if (salePending.current) return { success: false, error: "A sale is already being saved. Please wait." };
+    salePending.current = true;
+    setSaleSaving(true);
     try {
-      const response = await apiCreate("/v1/stationery-purchases/", {
-        ...sale,
-        items: cart.map(({ item, quantity, price, discount, tax }) => ({
-          item,
-          quantity,
-          price,
-          discount,
-          tax,
-        })),
-      });
-      if (response) {
-        notify("Sale completed and inventory decreased.");
-        setLastSale(response);
-        setShowReceipt(true);
-        setCart([]);
-        setSale({ discount: "0", tax: "0", payment_status: "paid" });
-        await Promise.all([
-          items.refetch(),
-          purchases.refetch(),
-          transactions.refetch(),
-        ]);
-      } else {
-        notify("Sale completed but receipt data missing.", "error");
+      let response;
+      try {
+        response = await apiCreate("/v1/stationery-purchases/", {
+          ...sale,
+          items: cart.map(({ item, quantity, price, discount, tax }) => ({ item, quantity, price, discount, tax })),
+        });
+      } catch (err) {
+        return { success: false, error: formatApiError(err.response?.data, "Could not complete this sale. Your items are still here. Please try again.") };
       }
-    } catch (err) {
-      notify(err.response?.data?.detail || "Could not complete sale.", "error");
-    }
+      if (!response) return { success: false, error: "No sale confirmation was received. Check Sales before trying again." };
+      setLastSale(response);
+      setShowReceipt(true);
+      setCart([]);
+      setSale({ discount: "0", tax: "0", payment_status: "paid" });
+      const refreshes = await Promise.allSettled([items.refetch(), purchases.refetch(), transactions.refetch()]);
+      const warning = refreshes.some((result) => result.status === "rejected") ? "Sale recorded. Some totals could not be refreshed. Refresh the page before starting another sale." : "";
+      notify(warning || "Sale completed. Your receipt is ready.", warning ? "error" : "success");
+      return { success: true, warning };
+    } finally { salePending.current = false; setSaleSaving(false); }
   };
 
   const sharedState = {
+    currency,
+    canSell,
+    saleSaving,
     items,
     purchases,
     transactions,
@@ -1672,6 +1275,7 @@ export default function StationeryPage() {
     requestBulkDelete,
     moveStock,
     addToCart,
+    clearCart,
     completeSale,
     setShowReceipt,
     lastSale,

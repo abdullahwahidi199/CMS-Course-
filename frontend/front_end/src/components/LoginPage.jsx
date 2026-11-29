@@ -1,7 +1,9 @@
+import ThemeSwitcher from "../theme/ThemeSwitcher";
+import BrandLogo from "./shared/BrandLogo";
 import { useEffect, useState, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../AuthProvider";
-import { ArrowRight, Eye, EyeOff, GraduationCap, Lock, ShieldCheck, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, User } from "lucide-react";
 import instance from "../api/axiosInstance";
 import { firstAccessiblePath, firstAccessibleTeacherPath } from "../routes/appRoutes";
 
@@ -81,7 +83,8 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-100 text-slate-950">
+    <main className="relative min-h-screen bg-slate-100 text-slate-950">
+      <div className="absolute right-4 top-4 z-20"><ThemeSwitcher /></div>
       <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
         <section className="relative hidden overflow-hidden bg-slate-950 lg:block">
           <img
@@ -92,12 +95,9 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-slate-950/55" />
           <div className="relative flex h-full flex-col justify-between p-12 text-white">
             <div className="inline-flex w-fit items-center gap-3 rounded-md bg-white/10 px-4 py-3 backdrop-blur">
-              <span className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-500 text-white">
-                <GraduationCap size={22} />
-              </span>
-              <div>
-                <p className="text-sm font-semibold">Education Management</p>
-                <p className="text-xs text-slate-200">Secure administration portal</p>
+              <div className="space-y-2">
+                <BrandLogo appearance="dark" width={224} fetchPriority="high" />
+                <p className="text-xs text-slate-200">Education Management System</p>
               </div>
             </div>
 
@@ -121,21 +121,9 @@ export default function LoginPage() {
 
         <section className="flex items-center justify-center px-5 py-10 sm:px-8">
           <div className="w-full max-w-md">
-            <div className="mb-8 flex items-center gap-3 lg:hidden">
-              <span className="flex h-11 w-11 items-center justify-center rounded-md bg-cyan-700 text-white">
-                <GraduationCap size={23} />
-              </span>
-              <div>
-                <p className="font-semibold text-slate-950">Education Management</p>
-                <p className="text-sm text-slate-500">Secure administration portal</p>
-              </div>
-            </div>
-
             <form onSubmit={handleLogin} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
               <div className="mb-8">
-                <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-md bg-cyan-50 text-cyan-700">
-                  <ShieldCheck size={24} />
-                </div>
+                <BrandLogo variant="primary" width={208} className="mx-auto mb-6" fetchPriority="high" />
                 <h2 className="text-2xl font-semibold text-slate-950">Sign in to your account</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   Your session remains active for one day unless you log out.

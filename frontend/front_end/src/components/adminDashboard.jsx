@@ -24,12 +24,8 @@ export default function AdminDashboard() {
       <MobileDrawer open={mobileOpen} onClose={() => setMobileOpen(false)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopNavbar
-          collapsed={collapsed}
-          onMenuClick={() => setMobileOpen(true)}
-          onToggleSidebar={() => setCollapsed((value) => !value)}
-        />
-        <main className="flex-1 overflow-auto p-4 md:p-6">
+        <TopNavbar onMenuClick={() => setMobileOpen(true)} />
+        <main className="flex-1 overflow-auto p-2 sm:p-3">
           <Outlet />
         </main>
       </div>

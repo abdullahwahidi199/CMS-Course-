@@ -14,16 +14,16 @@ export default function QuickActions() {
 
   return (
     <div className="relative">
-      <button className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-cyan-800" onClick={() => setOpen((value) => !value)}>
-        <Plus size={16} /> <span className="hidden sm:inline">Quick Actions</span>
+      <button aria-label="Quick actions" className="workspace-quick-actions bg-cyan-700 font-semibold text-white shadow-sm hover:bg-cyan-800" onClick={() => setOpen((value) => !value)}>
+        <Plus className="h-4 w-4 shrink-0" /> <span className="workspace-quick-actions-label">Actions</span>
       </button>
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-64 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
+        <div className="absolute right-0 z-50 mt-2 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
           {actions.map((action) => {
             const Icon = action.icon;
             return (
-              <Link key={action.label} to={action.path} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100" onClick={() => setOpen(false)}>
-                <Icon size={16} /> {action.label}
+              <Link key={action.label} to={action.path} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100" onClick={() => setOpen(false)}>
+                <Icon className="h-4 w-4 shrink-0" /> {action.label}
               </Link>
             );
           })}

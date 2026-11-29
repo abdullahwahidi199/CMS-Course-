@@ -58,7 +58,7 @@ export default function IndividualExpense() {
   return (
     <div>
       {expense && (
-        <div className=" rounded shadow-lg p-15 flex flex-col">
+        <div className=" rounded shadow-lg p-4 sm:p-5 flex flex-col">
           <div className="flex justify-between items-center">
             <div className=" space-y-3 text-sm md:text-base">
               <p>Name</p>

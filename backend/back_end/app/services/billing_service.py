@@ -1,26 +1,86 @@
 from calendar import monthrange
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
+import json
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import IntegerField, Max, Sum
+from django.db.models.functions import Cast, Substr
 from django.utils import timezone
 
-from ..models import Enrollment, EnrollmentBillingProfile, FeePlan, Invoice, Notification, Payment, StudentLedgerEntry
-from ..shamsi import CALENDAR_SHAMSI, shamsi_month_length, to_gregorian
+from ..models import Enrollment, EnrollmentBillingProfile, FeePlan, Invoice, Notification, Payment, StudentLedgerEntry, Students, Tenant
+from ..shamsi import CALENDAR_GREGORIAN, CALENDAR_SHAMSI, get_module_calendar, shamsi_month_length, to_gregorian, to_shamsi
 from ..student_eligibility import active_enrollment_q, is_active_enrollment
 from .notification_service import notify_admins, send_notification
 
 
+def lock_billing_tenant(tenant_id):
+    if tenant_id is None:
+        raise ValueError("An institution is required for billing.")
+    Tenant.objects.select_for_update().get(pk=tenant_id)
+
+
+@transaction.atomic
 def next_reference(prefix, tenant_id, model, field_name):
-    today = timezone.localdate()
-    base = f"{prefix}-{today:%Y%m}-{tenant_id or 0}"
-    count = model.objects.filter(**{f"{field_name}__startswith": base}).count() + 1
-    return f"{base}-{count:05d}"
+    lock_billing_tenant(tenant_id)
+    base = f"{prefix}-{timezone.localdate():%Y%m}-{tenant_id}"
+    last = model.objects.filter(**{f"{field_name}__startswith": f"{base}-"}).aggregate(
+        sequence=Max(Cast(Substr(field_name, len(base) + 2), IntegerField()))
+    )["sequence"] or 0
+    return f"{base}-{last + 1:05d}"
 
 
 def money(value):
-    return Decimal(str(value or 0)).quantize(Decimal("0.01"))
+    try:
+        result = Decimal(str(value or 0))
+        if not result.is_finite() or abs(result) > Decimal("99999999.99"):
+            raise ValueError("Amount must be a finite number within the supported range.")
+        return result.quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError("Amount must be a finite number within the supported range.") from exc
+
+
+def billing_period_for_date(tenant, value=None, module="invoices"):
+    value = value or timezone.localdate()
+    calendar = get_module_calendar(tenant, module)
+    if calendar == CALENDAR_SHAMSI:
+        year, month, _ = to_shamsi(value)
+    else:
+        year, month = value.year, value.month
+    return month, year, calendar
+
+
+def validate_period(month, year, period_calendar=None):
+    try:
+        month, year = int(month), int(year)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("A valid billing month and year are required.") from exc
+    calendar = period_calendar or (CALENDAR_SHAMSI if 1200 <= year <= 1700 else CALENDAR_GREGORIAN)
+    if calendar not in (CALENDAR_GREGORIAN, CALENDAR_SHAMSI) or not 1 <= month <= 12:
+        raise ValueError("Invalid billing calendar or month.")
+    if calendar == CALENDAR_SHAMSI and not 1200 <= year <= 1700:
+        raise ValueError("Shamsi invoice year must be between 1200 and 1700.")
+    if calendar == CALENDAR_GREGORIAN and not 2000 <= year <= 9998:
+        raise ValueError("Gregorian invoice year must be between 2000 and 9998.")
+    return month, year, calendar
+
+
+def invoice_period(invoice):
+    if invoice.period_start and invoice.period_end:
+        return invoice.period_start, invoice.period_end
+    month, year, calendar = validate_period(invoice.billing_month, invoice.billing_year, invoice.period_calendar or None)
+    return period_start_date(month, year, calendar), period_end_date(month, year, calendar)
+
+
+def ensure_no_overlapping_invoice(enrollment, month, year, start, end):
+    previous = Invoice.objects.filter(tenant=enrollment.tenant, enrollment=enrollment).exclude(
+        status=Invoice.Status.CANCELLED
+    ).exclude(billing_month=month, billing_year=year)
+    for invoice in previous:
+        other_start, other_end = invoice_period(invoice)
+        if other_start <= end and other_end >= start:
+            raise ValueError(f"Invoice {invoice.invoice_number} already covers part of this billing period. Review its calendar and dates before generating another invoice.")
 
 
 def ledger_balance(student):
@@ -28,7 +88,10 @@ def ledger_balance(student):
     return money(previous.balance if previous else 0)
 
 
+@transaction.atomic
 def write_ledger_entry(*, tenant, student, transaction_type, description, debit=0, credit=0, invoice=None, payment=None, reference_number="", user=None):
+    lock_billing_tenant(tenant.pk)
+    Students.objects.select_for_update().get(pk=student.pk, tenant=tenant)
     debit = money(debit)
     credit = money(credit)
     balance = ledger_balance(student) + debit - credit
@@ -119,8 +182,11 @@ def sync_billing_profile_to_current_plan(profile):
     return profile, changed
 
 
+@transaction.atomic
 def get_or_create_billing_profile(enrollment, user=None):
-    profile = getattr(enrollment, "billing_profile", None)
+    lock_billing_tenant(enrollment.tenant_id)
+    Enrollment.objects.select_for_update().get(pk=enrollment.pk, tenant_id=enrollment.tenant_id)
+    profile = EnrollmentBillingProfile.objects.filter(enrollment=enrollment).select_related("fee_plan").first()
     if profile:
         profile, _ = sync_billing_profile_to_current_plan(profile)
         return profile
@@ -128,11 +194,8 @@ def get_or_create_billing_profile(enrollment, user=None):
     if not plan:
         return None
     return EnrollmentBillingProfile.objects.create(
-        tenant=enrollment.tenant,
-        enrollment=enrollment,
-        **profile_values_from_plan(plan),
-        billing_start_date=enrollment.enrollment_date or timezone.localdate(),
-        created_by=user,
+        tenant=enrollment.tenant, enrollment=enrollment, **profile_values_from_plan(plan),
+        billing_start_date=enrollment.enrollment_date or timezone.localdate(), created_by=user,
     )
 
 
@@ -178,11 +241,12 @@ def previous_balance_for(enrollment, month, year):
     )
 
 
-def invoice_totals(profile, month, year, period_calendar=None):
+def invoice_totals(profile, month, year, period_calendar=None, due_date=None, existing_invoice=None):
     monthly_fee = money(profile.monthly_fee)
     one_time = Decimal("0.00")
     has_prior_invoice = (
         Invoice.objects.filter(enrollment=profile.enrollment)
+        .exclude(status=Invoice.Status.CANCELLED)
         .exclude(billing_month=month, billing_year=year)
         .exists()
     )
@@ -190,13 +254,20 @@ def invoice_totals(profile, month, year, period_calendar=None):
         one_time = money(profile.registration_fee)
     base = monthly_fee + one_time + money(profile.material_fee) + money(profile.exam_fee)
     discount = discount_for(profile, base)
+    if existing_invoice:
+        approved = StudentLedgerEntry.objects.filter(
+            invoice=existing_invoice,
+            transaction_type__in=[StudentLedgerEntry.TransactionType.DISCOUNT_APPLIED, StudentLedgerEntry.TransactionType.SCHOLARSHIP_APPLIED],
+        ).aggregate(total=Sum("credit"))["total"] or Decimal("0.00")
+        discount += approved
+    discount = min(max(discount, Decimal("0.00")), base)
     previous = Decimal("0.00")
     today = timezone.localdate()
     late_fee = Decimal("0.00")
-    planned_due = due_date_for(profile, month, year, period_calendar=period_calendar)
+    planned_due = due_date_for(profile, month, year, due_date=due_date, period_calendar=period_calendar)
     if today > planned_due and (today - planned_due).days > int(profile.grace_period_days or 0):
         late_fee = money(profile.late_fee_amount)
-    total = base - discount + late_fee
+    total = money(base - discount + late_fee)
     return {
         "monthly_fee": monthly_fee,
         "amount": base,
@@ -221,7 +292,7 @@ def should_skip_invoice_for_cycle(profile, month, year):
 
 
 def update_unpaid_invoice_totals(invoice, totals, due_date, user=None):
-    if invoice.status == Invoice.Status.CANCELLED or money(invoice.paid_amount) > 0:
+    if invoice.status in [Invoice.Status.CANCELLED, Invoice.Status.PAID] or money(invoice.paid_amount) > 0:
         return False
 
     old_final = money(invoice.final_amount)
@@ -291,10 +362,14 @@ def update_unpaid_invoice_totals(invoice, totals, due_date, user=None):
 
 @transaction.atomic
 def generate_invoice_for_profile(*, profile, month, year, user=None, due_date=None, period_calendar=None):
+    lock_billing_tenant(profile.tenant_id)
+    profile = EnrollmentBillingProfile.objects.select_for_update(of=("self",)).select_related("enrollment__student__user", "enrollment__course", "enrollment__batch", "fee_plan").get(pk=profile.pk)
     if not is_active_enrollment(profile.enrollment):
         return None, False
     if profile.billing_status != EnrollmentBillingProfile.Status.ACTIVE:
         return None, False
+    month, year, period_calendar = validate_period(month, year, period_calendar)
+    profile, _ = sync_billing_profile_to_current_plan(profile)
     period_start = period_start_date(month, year, period_calendar)
     period_end = period_end_date(month, year, period_calendar)
     if profile.billing_start_date and profile.billing_start_date > period_end:
@@ -305,9 +380,12 @@ def generate_invoice_for_profile(*, profile, month, year, user=None, due_date=No
         return None, False
 
     enrollment = profile.enrollment
-    profile, _ = sync_billing_profile_to_current_plan(profile)
-    totals = invoice_totals(profile, month, year, period_calendar=period_calendar)
-    invoice_due_date = due_date_for(profile, month, year, due_date, period_calendar=period_calendar)
+    ensure_no_overlapping_invoice(enrollment, month, year, period_start, period_end)
+    existing = Invoice.objects.filter(tenant=enrollment.tenant, enrollment=enrollment, billing_month=month, billing_year=year).first()
+    if existing and (existing.status in [Invoice.Status.PAID, Invoice.Status.CANCELLED] or existing.paid_amount > 0):
+        return existing, False
+    invoice_due_date = existing.due_date if existing and due_date is None else due_date_for(profile, month, year, due_date, period_calendar=period_calendar)
+    totals = invoice_totals(profile, month, year, period_calendar=period_calendar, due_date=invoice_due_date, existing_invoice=existing)
     invoice, created = Invoice.objects.get_or_create(
         tenant=enrollment.tenant,
         enrollment=enrollment,
@@ -320,6 +398,10 @@ def generate_invoice_for_profile(*, profile, month, year, user=None, due_date=No
             "batch": enrollment.batch,
             "month": month,
             "year": year,
+            "period_calendar": period_calendar,
+            "period_start": period_start,
+            "period_end": period_end,
+            "status": Invoice.Status.PAID if totals["balance"] == 0 else Invoice.Status.PENDING,
             "due_date": invoice_due_date,
             "created_by": user,
             **totals,
@@ -377,6 +459,13 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
     def value_id(value):
         return getattr(value, "pk", value)
 
+    lock_billing_tenant(tenant.pk)
+    if month is None or year is None:
+        default_month, default_year, default_calendar = billing_period_for_date(tenant)
+        month = default_month if month is None else month
+        year = default_year if year is None else year
+        period_calendar = period_calendar or default_calendar
+    month, year, period_calendar = validate_period(month, year, period_calendar)
     filters = {"tenant": tenant}
     if course:
         filters["course_id"] = value_id(course)
@@ -397,8 +486,8 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
         if not billing:
             continue
 
-        invoice_month = month or timezone.localdate().month
-        invoice_year = year or timezone.localdate().year
+        invoice_month = month
+        invoice_year = year
 
         invoice, created = generate_invoice_for_profile(
             profile=billing,
@@ -413,10 +502,22 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
 
     return created_invoices
 @transaction.atomic
-def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes=""):
+def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes="", idempotency_key=None):
+    lock_billing_tenant(invoice.tenant_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if not received_by or received_by.tenant_id != invoice.tenant_id:
+        raise ValueError("Invoice does not belong to your institution.")
     amount = money(amount_paid)
     discount = money(discount_amount)
+    fingerprint = payment_fingerprint(invoice=invoice, amount_paid=amount, discount_amount=discount, payment_method=payment_method, notes=notes, reference_number=reference_number, discount_notes=discount_notes)
+    if idempotency_key:
+        previous = Payment.objects.filter(idempotency_key=idempotency_key).first()
+        if previous:
+            if previous.tenant_id != invoice.tenant_id or previous.request_fingerprint != fingerprint:
+                raise ValueError("This payment request identifier has already been used for different payment details.")
+            return previous
+    if payment_method not in Payment.Method.values:
+        raise ValueError("Invalid payment method.")
     if amount <= 0:
         raise ValueError("Payment amount must be greater than zero.")
     if discount < 0:
@@ -450,9 +551,14 @@ def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="
         invoice=invoice,
         student=invoice.student,
         enrollment=invoice.enrollment,
+        payment_date=timezone.localdate(),
+        amount=amount,
         amount_paid=amount,
         payment_method=payment_method,
         reference_number=reference_number,
+        idempotency_key=idempotency_key,
+        request_fingerprint=fingerprint,
+        created_by=received_by,
         receipt_number=next_reference("PAY", invoice.tenant_id, Payment, "receipt_number"),
         notes=notes,
         received_by=received_by,
@@ -501,6 +607,7 @@ def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="
     return payment
 @transaction.atomic
 def waive_invoice_balance(*, invoice, user, notes=""):
+    lock_billing_tenant(invoice.tenant_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
     if invoice.status in [Invoice.Status.PAID, Invoice.Status.CANCELLED] or invoice.balance <= 0:
         return invoice
@@ -526,6 +633,7 @@ def waive_invoice_balance(*, invoice, user, notes=""):
 
 @transaction.atomic
 def cancel_invoice(*, invoice, user, notes=""):
+    lock_billing_tenant(invoice.tenant_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
     if invoice.paid_amount > 0:
         raise ValueError("Paid invoices cannot be cancelled. Use an adjustment or refund workflow.")
@@ -551,8 +659,14 @@ def cancel_invoice(*, invoice, user, notes=""):
 
 @transaction.atomic
 def apply_invoice_discount(*, invoice, amount, user, notes="", transaction_type=StudentLedgerEntry.TransactionType.DISCOUNT_APPLIED):
+    lock_billing_tenant(invoice.tenant_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
-    amount = min(money(amount), money(invoice.balance))
+    if invoice.status == Invoice.Status.CANCELLED:
+        raise ValueError("Discounts cannot be applied to a cancelled invoice.")
+    amount = money(amount)
+    if amount < 0:
+        raise ValueError("Discount cannot be negative.")
+    amount = min(amount, money(invoice.balance))
     if amount <= 0:
         return invoice
     invoice.discount = money(invoice.discount) + amount
@@ -571,4 +685,51 @@ def apply_invoice_discount(*, invoice, amount, user, notes="", transaction_type=
         reference_number=invoice.invoice_number,
         user=user,
     )
+    return invoice
+
+
+
+@transaction.atomic
+def cancel_future_invoices(enrollment, *, as_of, user=None):
+    lock_billing_tenant(enrollment.tenant_id)
+    for invoice in Invoice.objects.filter(enrollment=enrollment, paid_amount=0).exclude(status__in=[Invoice.Status.PAID, Invoice.Status.CANCELLED]):
+        start, _ = invoice_period(invoice)
+        if start > as_of:
+            cancel_invoice(invoice=invoice, user=user, notes="Future billing stopped when the enrollment closed.")
+
+
+
+def payment_fingerprint(*, invoice, amount_paid, payment_method, discount_amount=0, notes="", reference_number="", discount_notes=""):
+    payload = [invoice.pk, str(money(amount_paid)), str(money(discount_amount)), payment_method, notes, reference_number, discount_notes]
+    return sha256(json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+
+
+@transaction.atomic
+def create_manual_invoice(*, tenant, enrollment, month, year, amount, user, due_date, discount=0, previous_balance=0, late_fee=0):
+    lock_billing_tenant(tenant.pk)
+    enrollment = Enrollment.objects.select_for_update().get(pk=enrollment.pk, tenant=tenant)
+    if not is_active_enrollment(enrollment):
+        raise ValueError("Invoices can only be created for an active student enrollment.")
+    month, year, calendar = validate_period(month, year, get_module_calendar(tenant, "invoices"))
+    start, end = period_start_date(month, year, calendar), period_end_date(month, year, calendar)
+    if Invoice.objects.filter(tenant=tenant, enrollment=enrollment, billing_month=month, billing_year=year).exists():
+        raise ValueError("An invoice already exists for this enrollment and billing period.")
+    ensure_no_overlapping_invoice(enrollment, month, year, start, end)
+    profile = get_or_create_billing_profile(enrollment, user=user)
+    if profile and should_skip_invoice_for_cycle(profile, month, year):
+        raise ValueError("This one-time enrollment fee has already been invoiced.")
+    amount, discount, previous_balance, late_fee = map(money, (amount, discount, previous_balance, late_fee))
+    if min(amount, discount, previous_balance, late_fee) < 0 or discount > amount + late_fee:
+        raise ValueError("Invoice amounts must be non-negative and the discount cannot exceed the charges.")
+    if previous_balance:
+        raise ValueError("Previous balances remain on their original invoices and cannot be billed a second time.")
+    final = money(amount - discount + late_fee)
+    invoice = Invoice.objects.create(
+        tenant=tenant, enrollment=enrollment, student=enrollment.student, course=enrollment.course, batch=enrollment.batch,
+        month=month, year=year, billing_month=month, billing_year=year, period_calendar=calendar, period_start=start, period_end=end,
+        amount=amount, monthly_fee=amount, discount=discount, previous_balance=0, late_fee=late_fee, total_amount=final, final_amount=final, balance=final,
+        due_date=due_date, status=Invoice.Status.PAID if final == 0 else Invoice.Status.PENDING,
+        invoice_number=next_reference("INV", tenant.pk, Invoice, "invoice_number"), created_by=user,
+    )
+    write_ledger_entry(tenant=tenant, student=enrollment.student, invoice=invoice, transaction_type=StudentLedgerEntry.TransactionType.INVOICE_GENERATED, description=f"Manual invoice {invoice.invoice_number}", debit=final, reference_number=invoice.invoice_number, user=user)
     return invoice

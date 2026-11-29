@@ -1,3 +1,6 @@
+import ToastMessage from "./shared/ToastMessage.jsx";
+import { useToastState } from "../hooks/useToast.js";
+import CreateFormSection from "./shared/CreateFormSection";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -100,9 +103,7 @@ function ExpenseModal({ expense, categories, onClose, onSaved }) {
           </button>
         </div>
         {error ? (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {error}
-          </div>
+          <ToastMessage message={error} type="error" />
         ) : null}
         <div className="grid gap-4 md:grid-cols-4">
           <Field label="Title">
@@ -215,20 +216,26 @@ function ExpenseModal({ expense, categories, onClose, onSaved }) {
 }
 
 function SimpleCreate({ title, fields, onSubmit }) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(
     Object.fromEntries(fields.map((field) => [field.key, field.default || ""])),
   );
   return (
-    <form
+    <CreateFormSection label={title} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form
       className="grid gap-3 rounded-md bg-white p-4 shadow-sm md:grid-cols-4"
       onSubmit={async (event) => {
         event.preventDefault();
+        setSaving(true);
+        try {
         await onSubmit(form);
         setForm(
           Object.fromEntries(
             fields.map((field) => [field.key, field.default || ""]),
           ),
         );
+        setCreateOpen(false);
+        } finally { setSaving(false); }
       }}
     >
       <h3 className="text-sm font-semibold text-gray-900 md:col-span-4">
@@ -252,7 +259,7 @@ function SimpleCreate({ title, fields, onSubmit }) {
           <Plus size={16} /> Add
         </button>
       </div>
-    </form>
+    </form></CreateFormSection>
   );
 }
 
@@ -271,7 +278,7 @@ export default function Expenses() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
 
@@ -387,15 +394,9 @@ export default function Expenses() {
         }
       />
 
-      {message ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      ) : null}
+
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
+        <ToastMessage message={error} type="error" />
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

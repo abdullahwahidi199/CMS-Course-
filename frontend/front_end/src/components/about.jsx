@@ -2,8 +2,8 @@ import React from "react";
 
 export default function About() {
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-6">
-      <div className="max-w-5xl mx-auto space-y-12">
+    <div className="min-h-screen bg-gray-50">
+      <div className="w-full space-y-6">
         {/* About System */}
         <section className="bg-white shadow-md rounded-2xl p-8">
           <h2 className="text-3xl font-bold text-gray-800 mb-6">About This System</h2>

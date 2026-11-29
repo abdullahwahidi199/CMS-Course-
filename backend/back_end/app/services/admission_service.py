@@ -16,7 +16,11 @@ def admit_student(
 ):
     account = account or {}
     academic = academic or {}
-    batch = Classes.objects.select_related("course").get(id=academic["batch"], tenant=tenant)
+    batch_ids = academic.get("batches") or [academic["batch"]]
+    if len(batch_ids) != len(set(batch_ids)):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("Select each batch only once.")
+    batches = [Classes.objects.select_related("course").get(id=batch_id, tenant=tenant) for batch_id in batch_ids]
     student_obj = create_student(
         tenant=tenant,
         username=account.get("username"),
@@ -30,14 +34,13 @@ def admit_student(
         address=student.get("address", ""),
         create_user=account.get("create_user", True),
     )
-    enrollment = create_enrollment(
-        tenant=tenant,
-        student=student_obj,
-        batch=batch,
-        course=batch.course,
-        enrollment_date=academic.get("enrollment_date"),
-        status=academic.get("status", Enrollment.Status.ACTIVE),
-        created_by=created_by,
-        remarks=academic.get("remarks", ""),
-    )
-    return student_obj, enrollment
+    enrollments = [
+        create_enrollment(
+            tenant=tenant, student=student_obj, batch=batch, course=batch.course,
+            enrollment_date=academic.get("enrollment_date"),
+            status=academic.get("status", Enrollment.Status.ACTIVE), created_by=created_by,
+            remarks=academic.get("remarks", ""),
+        )
+        for batch in batches
+    ]
+    return student_obj, enrollments[0]

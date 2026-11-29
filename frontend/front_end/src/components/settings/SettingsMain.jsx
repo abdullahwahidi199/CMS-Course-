@@ -1,3 +1,5 @@
+import ToastMessage from "../shared/ToastMessage.jsx";
+import ThemePreferences from "../../theme/ThemePreferences";
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
   Bell,
@@ -51,7 +53,7 @@ const calendarLabels = {
   students: "Students",
   attendance: "Attendance",
   teachers: "Teachers",
-  classes: "Classes",
+  batches: "Batches",
   exams: "Exams",
   assessments: "Assessments",
   fees: "Fees",
@@ -96,13 +98,8 @@ function Field({ label, children }) {
   );
 }
 
-function Notice({ type, children }) {
-  if (!children) return null;
-  const styles =
-    type === "error"
-      ? "border-red-200 bg-red-50 text-red-700"
-      : "border-emerald-200 bg-emerald-50 text-emerald-700";
-  return <div className={`rounded-md border p-3 text-sm ${styles}`}>{children}</div>;
+function Notice({ type = "success", children }) {
+  return <ToastMessage message={children} type={type} />;
 }
 
 export default function SettingsMain() {
@@ -313,6 +310,7 @@ export default function SettingsMain() {
     <div className="space-y-6">
       <PageHeader title="Settings" description="Institution identity, account profile, access security, and system status." />
 
+      <ThemePreferences />
       <Notice>{message}</Notice>
       <Notice type="error">{error}</Notice>
 

@@ -2,8 +2,7 @@ const statusOptions = [
   { value: "present", label: "Present" },
   { value: "absent", label: "Absent" },
   { value: "late", label: "Late" },
-  { value: "excused", label: "Excused" },
-  { value: "sick_leave", label: "Sick Leave" },
+  { value: "holiday", label: "Holiday" },
 ];
 
 const paymentStatusOptions = [

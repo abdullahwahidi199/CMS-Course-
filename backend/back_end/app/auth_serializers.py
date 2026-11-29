@@ -250,5 +250,18 @@ class BulkUserActionSerializer(serializers.Serializer):
 
 class PermissionMatrixSerializer(serializers.Serializer):
     role = serializers.PrimaryKeyRelatedField(queryset=Role.objects.all())
-    permission = serializers.PrimaryKeyRelatedField(queryset=RBACPermission.objects.all())
+    permission = serializers.PrimaryKeyRelatedField(
+        queryset=RBACPermission.objects.filter(is_active=True).exclude(module="classes"), required=False
+    )
+    permissions = serializers.PrimaryKeyRelatedField(
+        queryset=RBACPermission.objects.filter(is_active=True).exclude(module="classes"),
+        many=True, required=False, allow_empty=False,
+    )
     enabled = serializers.BooleanField()
+
+    def validate(self, attrs):
+        if ("permission" in attrs) == ("permissions" in attrs):
+            raise serializers.ValidationError("Provide either one permission or a non-empty list of permissions.")
+        if "permission" in attrs:
+            attrs["permissions"] = [attrs.pop("permission")]
+        return attrs

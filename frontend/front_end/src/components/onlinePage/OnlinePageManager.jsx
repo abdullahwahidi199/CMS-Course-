@@ -1,9 +1,12 @@
+import ToastMessage from "../shared/ToastMessage.jsx";
+import CreateFormSection from "../shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
 import {
   Award,
   CalendarDays,
   Eye,
   EyeOff,
+  ExternalLink,
   Globe2,
   Mail,
   MessageCircle,
@@ -276,12 +279,7 @@ function Field({ label, children, wide = false }) {
 }
 
 function StatusMessage({ message, error }) {
-  if (!message && !error) return null;
-  return (
-    <div className={`rounded-md border p-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
-      {error || message}
-    </div>
-  );
+  return <><ToastMessage message={message} /><ToastMessage message={error} type="error" /></>;
 }
 
 function ImagePreview({ src, label }) {
@@ -395,6 +393,7 @@ function SettingsManager() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {settings.public_path && <a className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" href={settings.public_path} target="_blank" rel="noreferrer"><ExternalLink size={15} />View website</a>}
             <button type="button" className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700" onClick={() => publishToggle(form.is_published ? "unpublish" : "publish")}>
               {form.is_published ? <EyeOff size={16} /> : <Eye size={16} />}
               {form.is_published ? "Unpublish Site" : "Publish Site"}
@@ -405,6 +404,7 @@ function SettingsManager() {
             </button>
           </div>
         </div>
+        <p className="mb-4 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">Your website includes starter descriptions and enrollment guidance. Edit the text below to make it your own. Contact details use your center’s profile when left blank.</p>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Center Name">
             <input className={inputClass()} value={form.center_name || ""} onChange={(event) => update("center_name", event.target.value)} />
@@ -563,6 +563,7 @@ function SettingsManager() {
 function ContentManager({ config, resource }) {
   const [form, setForm] = useState(config.empty);
   const [editingId, setEditingId] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -575,6 +576,7 @@ function ContentManager({ config, resource }) {
   };
 
   const edit = (row) => {
+    setCreateOpen(true);
     const next = { ...config.empty, ...row };
     config.fields.forEach((field) => {
       if (field.type === "datetime") next[field.key] = toDateTimeLocal(row[field.key]);
@@ -611,6 +613,7 @@ function ContentManager({ config, resource }) {
         setMessage(`${config.title} item created.`);
       }
       reset();
+      setCreateOpen(false);
       await resource.refetch();
     } catch (err) {
       setError(err.response?.data ? JSON.stringify(err.response.data) : "Could not save item.");
@@ -634,7 +637,7 @@ function ContentManager({ config, resource }) {
   return (
     <div className="space-y-6">
       <StatusMessage message={message} error={error || resource.error} />
-      <form className="rounded-md bg-white p-4 shadow-sm" onSubmit={save}>
+      <CreateFormSection label={"New " + config.title.toLowerCase()} open={createOpen} onOpenChange={setCreateOpen}><form className="rounded-md bg-white p-4 shadow-sm" onSubmit={save}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-950">{editingId ? `Edit ${config.title}` : `Create ${config.title}`}</h2>
           <button type="button" className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700" onClick={reset}>
@@ -677,7 +680,7 @@ function ContentManager({ config, resource }) {
             Reset
           </button>
         </div>
-      </form>
+      </form></CreateFormSection>
 
       <section className="rounded-md bg-white p-4 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold text-slate-950">{config.title} List</h2>
@@ -910,7 +913,7 @@ export default function OnlinePageManager() {
       </div>
       {activeTab === "settings" ? <SettingsManager /> : null}
       {["courses", "announcements", "events", "achievements"].includes(activeTab) ? (
-        <ContentManager config={contentConfigs[activeTab]} resource={resources[activeTab]} />
+        <ContentManager key={activeTab} config={contentConfigs[activeTab]} resource={resources[activeTab]} />
       ) : null}
       {activeTab === "comments" ? <CommentModerationManager resource={comments} /> : null}
       {activeTab === "inquiries" ? <InquiryManager resource={inquiries} /> : null}

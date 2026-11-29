@@ -114,8 +114,8 @@ export default function TeacherStudentsPage() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile icon={Users} label="Assigned Students" value={students.length} helper="Across your classes" />
-            <StatTile icon={UserRound} label="Visible" value={visible.length} helper="After filters" tone="emerald" />
+            <StatTile icon={Users} label="Assigned Students" value={new Set(students.map((student) => student.id)).size} helper="Across your classes" />
+            <StatTile icon={UserRound} label="Visible Students" value={new Set(visible.map((student) => student.id)).size} helper="After filters" tone="emerald" />
             <StatTile icon={Users} label="Classes" value={classes.length} helper="Assigned classes" tone="amber" />
             <StatTile icon={Eye} label="Avg Attendance" value={`${averageAttendance}%`} helper="Visible students" tone="violet" />
           </div>
@@ -130,7 +130,7 @@ export default function TeacherStudentsPage() {
             </div>
           </Panel>
 
-          <Panel title="Student Directory" description={`${visible.length} students`}>
+          <Panel title="Student Directory" description={`${visible.length} batch enrollments`}>
             {visible.length ? (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-100 text-sm">

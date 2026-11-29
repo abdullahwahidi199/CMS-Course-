@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { HiUserGroup, HiUser, HiAcademicCap } from "react-icons/hi";
 import instance from "../api/axiosInstance";
+import { mediaUrl } from "../utils/mediaUrl";
 
 function Events() {
   const [students, setStudents] = useState(null);
@@ -238,7 +239,7 @@ function Events() {
               <h2 className="text-lg font-bold mb-2">{event.title}</h2>
               <p className="text-sm text-gray-700 mb04">{event.discription}</p>
               <img
-                src={`http://127.0.0.1:8000/${event.image}`}
+                src={mediaUrl(event.image)}
                 className="w-full h-40 object-cover rounded mb-4"
               />
               <p className="text-sm text-gray-500 mb-2">{event.date}</p>

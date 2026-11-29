@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import ToastMessage from "./shared/ToastMessage.jsx";
+import { useToastState } from "../hooks/useToast.js";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowUpCircle, Pencil, Trash2, Save, XCircle } from "lucide-react";
 import instance from "../api/axiosInstance";
-import { formatBatchLabel } from "../utils/batchLabel";
+import { formatBatchLabel, formatStudentBatches } from "../utils/batchLabel";
+import BatchEnrollmentModal from "./students/BatchEnrollmentModal";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -14,23 +17,25 @@ function IndividaulStudent() {
   const [editFormDisplay, setEditFormDisplay] = useState(false);
   const [editFeeDisplay, setEditFeeDisplay] = useState(false);
   const [promotionDisplay, setPromotionDisplay] = useState(false);
+  const [enrollmentDisplay, setEnrollmentDisplay] = useState(false);
   const [promotionForm, setPromotionForm] = useState({
+    source_enrollment: "",
     new_batch: "",
     promotion_date: today(),
     remarks: "",
   });
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [promotionError, setPromotionError] = useState("");
   const [payment, setPayment] = useState("");
 
-  const fetchStudent = async () => {
+  const fetchStudent = useCallback(async () => {
     try {
       const response = await instance.get(`/students/${id}/`);
       setStudent(response.data);
     } catch (error) {
       console.error(error);
     }
-  };
+  }, [id]);
 
   const fetchClasses = async () => {
     try {
@@ -44,7 +49,7 @@ function IndividaulStudent() {
   useEffect(() => {
     fetchStudent();
     fetchClasses();
-  }, [id]);
+  }, [fetchStudent]);
 
   const handleDelete = async () => {
     try {
@@ -97,14 +102,16 @@ function IndividaulStudent() {
     setEditFeeDisplay(!editFeeDisplay);
   };
 
-  const currentEnrollment = student?.current_enrollments?.[0];
+  const enrollments = student?.current_enrollments || [];
+  const currentEnrollment = enrollments.find((item) => String(item.id) === promotionForm.source_enrollment) || (enrollments.length === 1 ? enrollments[0] : null);
   const availableClasses = classes.filter(
-    (item) => item.is_active !== false && String(item.id) !== String(currentEnrollment?.batch),
+    (item) => item.is_active !== false && !item.is_archived && !enrollments.some((enrollment) => String(enrollment.batch) === String(item.id)),
   );
 
   const handlePromote = async () => {
     setPromotionError("");
     setMessage("");
+    if (!currentEnrollment) { setPromotionError("Select the current batch enrollment to promote."); return; }
     if (!promotionForm.new_batch) {
       setPromotionError("Select the new class.");
       return;
@@ -112,6 +119,7 @@ function IndividaulStudent() {
     try {
       await instance.post("/promotions/", {
         student: Number(id),
+        source_enrollment: currentEnrollment.id,
         new_batch: promotionForm.new_batch,
         promotion_date: promotionForm.promotion_date,
         remarks: promotionForm.remarks,
@@ -130,12 +138,8 @@ function IndividaulStudent() {
   };
 
   return (
-    <div className="p-6 sm:p-10 space-y-12 bg-gradient-to-b from-gray-50 to-gray-100 min-h-screen">
-      {message && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      )}
+    <div className="space-y-6 bg-gradient-to-b from-gray-50 to-gray-100 min-h-screen">
+
       {student ? (
         <div>
           <div className="text-red-700 cursor-pointer mb-[20px]">
@@ -209,6 +213,7 @@ function IndividaulStudent() {
                 >
                   <ArrowUpCircle size={16} /> Promote Student
                 </button>
+                <button onClick={() => setEnrollmentDisplay(true)} className="mt-6 rounded bg-cyan-700 px-4 py-2 text-white">Manage batches</button>
               </div>
             </div>
 
@@ -216,10 +221,7 @@ function IndividaulStudent() {
               <p>{student.name}</p>
               <p>{student.f_name}</p>
               <p>
-                {formatBatchLabel(
-                  student.current_enrollments?.[0],
-                  "No active batch",
-                )}
+                {formatStudentBatches(student, "No active batch")}
               </p>
               <p>{student.role_number}</p>
               <p>{student.parent_mobile_number}</p>
@@ -233,6 +235,7 @@ function IndividaulStudent() {
         </p>
       )}
 
+      {enrollmentDisplay && <BatchEnrollmentModal student={student} batches={classes} onClose={() => setEnrollmentDisplay(false)} onSaved={fetchStudent} />}
       {editFormDisplay && (
         <div className="fixed bg-gray-300 inset-0 z-50 flex justify-center items-center">
           <div className="space-y-6 bg-white p-6 rounded-2xl shadow-lg max-w-2xl border border-gray-200">
@@ -339,9 +342,7 @@ function IndividaulStudent() {
             </div>
 
             {promotionError && (
-              <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                {promotionError}
-              </div>
+              <ToastMessage message={promotionError} type="error" />
             )}
 
             <div className="grid gap-4">
@@ -349,11 +350,10 @@ function IndividaulStudent() {
                 <span className="mb-1 block font-medium text-gray-700">
                   Current Class
                 </span>
-                <input
-                  readOnly
-                  value={formatBatchLabel(currentEnrollment, "No active class")}
-                  className="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700"
-                />
+                <select required value={currentEnrollment?.id || ""} onChange={(event) => setPromotionForm({ ...promotionForm, source_enrollment: event.target.value })} className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+                  <option value="">Select enrollment to promote</option>
+                  {enrollments.map((enrollment) => <option key={enrollment.id} value={enrollment.id}>{formatBatchLabel(enrollment)}</option>)}
+                </select>
               </label>
 
               <label className="block text-sm">

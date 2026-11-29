@@ -50,14 +50,14 @@ export default function Breadcrumbs() {
   const visible = parts.filter((part) => part !== "admin");
 
   return (
-    <nav className="hidden items-center gap-1 text-sm text-slate-500 md:flex">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-slate-500">
       {visible.map((part, index) => {
         const href = `/${parts.slice(0, parts.indexOf(part) + 1).join("/")}`;
         const isLast = index === visible.length - 1;
         return (
-          <span key={`${part}-${index}`} className="inline-flex items-center gap-1">
-            {index > 0 ? <ChevronRight size={14} /> : null}
-            {isLast ? <span className="font-medium text-slate-700">{titleFromSegment(part)}</span> : <Link className="hover:text-cyan-700" to={href}>{titleFromSegment(part)}</Link>}
+          <span key={`${part}-${index}`} className="inline-flex shrink-0 items-center gap-1">
+            {index > 0 ? <ChevronRight aria-hidden="true" className="h-3 w-3" /> : null}
+            {isLast ? <span aria-current="page" className="font-medium text-slate-700">{titleFromSegment(part)}</span> : <Link className="hover:text-cyan-700" to={href}>{titleFromSegment(part)}</Link>}
           </span>
         );
       })}

@@ -1,3 +1,6 @@
+import ToastMessage from "../shared/ToastMessage.jsx";
+import { useToastState } from "../../hooks/useToast.js";
+import CreateFormSection from "../shared/CreateFormSection";
 import { useMemo, useState } from "react";
 import { Filter, Save, X } from "lucide-react";
 import DataTable from "../shared/DataTable";
@@ -52,7 +55,8 @@ export default function UserManagementPage() {
   });
   const [backendFilters, setBackendFilters] = useState({});
   const [editingId, setEditingId] = useState(null);
-  const [message, setMessage] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [, setMessage] = useToastState();
   const [error, setError] = useState("");
 
   const saveUser = async (event) => {
@@ -73,6 +77,7 @@ export default function UserManagementPage() {
       }
       setForm(emptyUser);
       setEditingId(null);
+      setCreateOpen(false);
       setError("");
       await users.refetch(backendFilters);
     } catch (err) {
@@ -85,6 +90,8 @@ export default function UserManagementPage() {
   };
 
   const editUser = (user) => {
+    setCreateOpen(true);
+    setError("");
     setEditingId(user.id);
     setForm({ ...emptyUser, ...user, role: user.role || "", password: "" });
   };
@@ -195,18 +202,12 @@ export default function UserManagementPage() {
         title="User Management"
         description="Create users, assign roles, control access, and manage account status."
       />
-      {message ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      ) : null}
+
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
+        <ToastMessage message={error} type="error" />
       ) : null}
 
-      <form className="rounded-md bg-white p-4 shadow-sm" onSubmit={saveUser}>
+      <CreateFormSection label={"New user"} open={createOpen} onOpenChange={setCreateOpen}><form className="rounded-md bg-white p-4 shadow-sm" onSubmit={saveUser}>
         <div className="grid gap-4 md:grid-cols-4">
           <Field label="Username">
             <input
@@ -296,7 +297,7 @@ export default function UserManagementPage() {
             Reset
           </button>
         </div>
-      </form>
+      </form></CreateFormSection>
 
       <div className="rounded-md bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center gap-2">

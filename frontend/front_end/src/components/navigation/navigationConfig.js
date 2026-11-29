@@ -33,7 +33,6 @@ export const navigationModules = [
     permission: "dashboard.view",
     children: [
       { label: "Dashboard", icon: LayoutDashboard, path: pathFor("dashboard.view", "/admin/dashboard"), end: true, permission: "dashboard.view" },
-      { label: "Operations", icon: Home, path: "/admin/dashboard/operations", permission: "dashboard.view" },
     ],
   },
   {

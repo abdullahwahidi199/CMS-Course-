@@ -1,3 +1,6 @@
+import ToastMessage from "./shared/ToastMessage.jsx";
+import { useToastState } from "../hooks/useToast.js";
+import CreateFormSection from "./shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -11,7 +14,7 @@ import DataTable from "./shared/DataTable";
 import PageHeader from "./shared/PageHeader";
 import instance from "../api/axiosInstance";
 import { formatApiError } from "../utils/apiErrors";
-import { formatBatchLabel } from "../utils/batchLabel";
+import { formatBatchLabel, formatStudentBatches } from "../utils/batchLabel";
 
 const emptyAdmission = {
   first_name: "",
@@ -25,7 +28,7 @@ const emptyAdmission = {
   username: "",
   password: "",
   course: "",
-  batch: "",
+  batches: [],
   enrollment_date: new Date().toISOString().slice(0, 10),
 };
 
@@ -58,8 +61,9 @@ export default function Admission() {
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
 
   const fetchData = async () => {
     setLoading(true);
@@ -108,8 +112,8 @@ export default function Admission() {
       (!form.username.trim() || !form.password)
     )
       return "Username and password are required.";
-    if (step === 2 && (!form.course || !form.batch))
-      return "Course and batch are required.";
+    if (step === 2 && !form.batches.length)
+      return "Select at least one batch.";
     return "";
   };
 
@@ -151,11 +155,12 @@ export default function Admission() {
           phone: form.phone,
         },
         academic: {
-          batch: form.batch,
+          batches: form.batches.map(Number),
           enrollment_date: form.enrollment_date,
           status: "active",
         },
       });
+      setCreateOpen(false);
       setForm(emptyAdmission);
       setStep(0);
       setError("");
@@ -197,7 +202,7 @@ export default function Admission() {
       {
         key: "batch",
         label: "Current Batch",
-        render: (row) => formatBatchLabel(row.current_enrollments?.[0]),
+        render: (row) => formatStudentBatches(row),
       },
       {
         key: "is_active",
@@ -215,18 +220,12 @@ export default function Admission() {
         description="Create student identity, account, enrollment, billing profile, and first invoice in one controlled workflow."
       />
 
-      {message ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      ) : null}
+
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
+        <ToastMessage message={error} type="error" />
       ) : null}
 
-      <form
+      <CreateFormSection label={"New admission"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form
         className="rounded-md bg-white p-4 shadow-sm"
         onSubmit={submitAdmission}
       >
@@ -355,16 +354,15 @@ export default function Admission() {
 
         {step === 2 ? (
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Course">
+            <Field label="Filter by course">
               <select
                 className={inputClass()}
                 value={form.course}
                 onChange={(e) =>
-                  setForm({ ...form, course: e.target.value, batch: "" })
+                  setForm({ ...form, course: e.target.value })
                 }
-                required
               >
-                <option value="">Select course</option>
+                <option value="">All courses</option>
                 {courses
                   .filter((course) => course.is_active !== false && !course.is_archived)
                   .map((course) => (
@@ -374,20 +372,15 @@ export default function Admission() {
                 ))}
               </select>
             </Field>
-            <Field label="Batch">
-              <select
-                className={inputClass()}
-                value={form.batch}
-                onChange={(e) => setForm({ ...form, batch: e.target.value })}
-                required
-              >
-                <option value="">Select batch</option>
-                {filteredBatches.map((batch) => (
-                  <option key={batch.id} value={batch.id}>
-                    {formatBatchLabel(batch)}
-                  </option>
-                ))}
-              </select>
+            <Field label={`Batches (${form.batches.length} selected)`}>
+              <div className="max-h-60 space-y-2 overflow-y-auto rounded-md border border-gray-200 p-3">
+                {filteredBatches.map((batch) => <label key={batch.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.batches.includes(String(batch.id))} onChange={(event) => setForm((current) => ({ ...current, batches: event.target.checked ? [...current.batches, String(batch.id)] : current.batches.filter((value) => value !== String(batch.id)) }))} />
+                  {formatBatchLabel(batch)}
+                </label>)}
+                {!filteredBatches.length && <p className="text-sm text-gray-500">No active batches available.</p>}
+              </div>
+              <p className="mt-1 text-xs text-gray-500">Choose batches from different courses. Selections stay when you change the course filter.</p>
             </Field>
             <Field label="Enrollment Date">
               <input
@@ -412,18 +405,7 @@ export default function Admission() {
               <span className="font-semibold">Account:</span>{" "}
               {form.create_user ? form.username : "Generated system account"}
             </div>
-            <div>
-              <span className="font-semibold">Course:</span>{" "}
-              {courses.find(
-                (course) => String(course.id) === String(form.course),
-              )?.name || "-"}
-            </div>
-            <div>
-              <span className="font-semibold">Batch:</span>{" "}
-              {formatBatchLabel(
-                batches.find((batch) => String(batch.id) === String(form.batch)),
-              )}
-            </div>
+            <div className="md:col-span-2"><span className="font-semibold">Batches:</span><ul className="mt-1 space-y-1">{form.batches.map((batchId) => <li key={batchId}>{formatBatchLabel(batches.find((batch) => String(batch.id) === batchId))}</li>)}</ul></div>
           </div>
         ) : null}
 
@@ -464,7 +446,7 @@ export default function Admission() {
             <RotateCcw size={16} /> Reset
           </button>
         </div>
-      </form>
+      </form></CreateFormSection>
 
       <DataTable
         title="Student Identities"

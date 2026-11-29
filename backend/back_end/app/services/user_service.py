@@ -10,12 +10,14 @@ User = get_user_model()
 
 
 def get_required_role(*, tenant, slug):
-    from app.rbac import seed_permissions_and_roles
+    from app.rbac import seed_missing_permissions
 
-    seed_permissions_and_roles(tenant)
+    seed_missing_permissions(tenant)
     role = Role.objects.filter(tenant=tenant, slug=slug, is_active=True, is_archived=False).first()
     if not role:
-        raise serializers.ValidationError({"role": f"{slug.title()} role is not configured for this tenant."})
+        raise serializers.ValidationError({
+            "role": f"The {slug.title()} role is inactive or archived. Activate it in Roles & Permissions before adding accounts."
+        })
     return role
 
 

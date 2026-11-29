@@ -1,12 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Printer, X } from "lucide-react";
 
 const ReceiptPrintModal = ({ receipt, tenant, isOpen, onClose }) => {
+  const dialog = useRef(null);
   useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "unset";
-    return () => {
-      document.body.style.overflow = "unset";
-    };
+    if (!isOpen) return;
+    const element = dialog.current;
+    const previousOverflow = document.body.style.overflow;
+    element?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => { element?.close(); document.body.style.overflow = previousOverflow; };
   }, [isOpen]);
 
   const handlePrint = () => window.print();
@@ -64,7 +67,7 @@ const ReceiptPrintModal = ({ receipt, tenant, isOpen, onClose }) => {
         }
       `}</style>
 
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm print:static print:block print:bg-white print:backdrop-blur-none">
+      <dialog ref={dialog} aria-label="Sale receipt" className="stationery-receipt-dialog fixed inset-0 z-50 flex items-center justify-center print:static print:block print:bg-white" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
         <div className="relative w-full max-w-sm max-h-[90vh] overflow-y-auto bg-gray-100 rounded-xl shadow-2xl m-4 print:m-0 print:shadow-none print:max-h-none print:overflow-visible">
           {/* Action Bar */}
           <div className="sticky top-0 z-10 flex items-center justify-between bg-white border-b border-gray-200 px-6 py-4 rounded-t-xl no-print">
@@ -81,6 +84,7 @@ const ReceiptPrintModal = ({ receipt, tenant, isOpen, onClose }) => {
               </button>
               <button
                 onClick={onClose}
+                aria-label="Close sale receipt"
                 className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
               >
                 <X size={20} />
@@ -108,6 +112,11 @@ const ReceiptPrintModal = ({ receipt, tenant, isOpen, onClose }) => {
                 ) : null}
               </div>
 
+              <dl className="mb-3 space-y-1 text-[11px] text-gray-600">
+                <div className="flex justify-between gap-3"><dt>Receipt</dt><dd className="font-semibold text-gray-900">{receipt.receipt_number || receipt.id}</dd></div>
+                {receipt.date && <div className="flex justify-between gap-3"><dt>Date</dt><dd>{receipt.date}</dd></div>}
+                <div className="flex justify-between gap-3"><dt>Payment</dt><dd className="capitalize">{receipt.payment_status === "pending" ? "Unpaid" : receipt.payment_status === "partial" ? "Partially paid" : receipt.payment_status}</dd></div>
+              </dl>
               <div className="mb-3">
                 <table className="w-full text-xs">
                   <thead>
@@ -169,7 +178,7 @@ const ReceiptPrintModal = ({ receipt, tenant, isOpen, onClose }) => {
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
     </>
   );
 };

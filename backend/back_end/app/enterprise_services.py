@@ -63,6 +63,8 @@ def save_assessment_result(*, assessment, enrollment, marks_obtained, user, rema
         raise ValueError("Marks can only be recorded for an active student enrollment.")
     if assessment.batch_id and enrollment.batch_id != assessment.batch_id:
         raise ValueError("Enrollment does not belong to this assessment batch.")
+    if assessment.course_id and enrollment.course_id != assessment.course_id:
+        raise ValueError("Enrollment does not belong to this assessment course.")
     marks = Decimal(str(marks_obtained))
     if marks < 0:
         raise ValueError("Marks obtained cannot be negative.")
@@ -151,7 +153,7 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
 
 
 @transaction.atomic
-def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes=""):
+def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes="", idempotency_key=None):
     from .services.billing_service import record_payment as record
 
     return record(
@@ -163,6 +165,7 @@ def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="
         reference_number=reference_number,
         discount_amount=discount_amount,
         discount_notes=discount_notes,
+        idempotency_key=idempotency_key,
     )
 
 
@@ -317,8 +320,8 @@ def dashboard_payload(tenant, user):
     fees_month_start = _calendar_month_start(tenant, "fees", today)
     inventory_month_start = _calendar_month_start(tenant, "inventory", today)
     _, _, invoice_year = _calendar_year_range(tenant, "invoices", today)
-    total_attendance_month = Attendance.objects.filter(active_student_q("student"), tenant=tenant, date__gte=attendance_month_start).count()
-    present_attendance_month = Attendance.objects.filter(active_student_q("student"), tenant=tenant, date__gte=attendance_month_start, is_present=True).count()
+    total_attendance_month = Attendance.objects.filter(active_student_q("student"), is_marked=True, tenant=tenant, date__gte=attendance_month_start).count()
+    present_attendance_month = Attendance.objects.filter(active_student_q("student"), is_marked=True, tenant=tenant, date__gte=attendance_month_start, is_present=True).count()
     cards = {
         "students": Students.objects.filter(active_student_q(), tenant=tenant).count(),
         "teachers": Teachers.objects.filter(tenant=tenant).count(),
@@ -326,7 +329,7 @@ def dashboard_payload(tenant, user):
         "classes": Classes.objects.filter(tenant=tenant).count(),
         "batches": Classes.objects.filter(tenant=tenant).count(),
         "courses": Course.objects.filter(tenant=tenant).count(),
-        "todays_attendance": Attendance.objects.filter(active_student_q("student"), tenant=tenant, date=today, is_present=True).count(),
+        "todays_attendance": Attendance.objects.filter(active_student_q("student"), is_marked=True, tenant=tenant, date=today, is_present=True).count(),
         "monthly_attendance_percentage": round((present_attendance_month / total_attendance_month) * 100, 2) if total_attendance_month else 0,
         "collected_fees": Payment.objects.filter(tenant=tenant, payment_date__gte=fees_month_start).aggregate(total=Sum("amount_paid"))["total"] or 0,
         "monthly_revenue": Payment.objects.filter(tenant=tenant, payment_date__gte=fees_month_start).aggregate(total=Sum("amount_paid"))["total"] or 0,
@@ -342,7 +345,7 @@ def dashboard_payload(tenant, user):
     return {
         "cards": cards,
         "monthly_revenue": _monthly_payment_revenue(tenant, today),
-        "attendance_trend": convert_rows_dates(list(Attendance.objects.filter(active_student_q("student"), tenant=tenant, date__gte=today.replace(day=max(1, today.day - 14))).values("date").annotate(present=Count("id", filter=Q(is_present=True)), absent=Count("id", filter=Q(is_present=False))).order_by("date")), tenant, "attendance"),
+        "attendance_trend": convert_rows_dates(list(Attendance.objects.filter(active_student_q("student"), is_marked=True, tenant=tenant, date__gte=today.replace(day=max(1, today.day - 14))).values("date").annotate(present=Count("id", filter=Q(is_present=True)), absent=Count("id", filter=Q(is_present=False))).order_by("date")), tenant, "attendance"),
         "fee_collection": list(Invoice.objects.filter(tenant=tenant, year=invoice_year).values("month").annotate(expected=Sum("final_amount"), collected=Sum("paid_amount"), outstanding=Sum("balance")).order_by("month")),
         "assessment_performance": list(AssessmentResult.objects.filter(active_student_q("student"), tenant=tenant).values("assessment__title").annotate(avg_percentage=Sum("percentage") / Count("id")).order_by("assessment__title")[:12]),
         "student_growth": list(Students.objects.filter(tenant=tenant).values("enrollment_date__month").annotate(total=Count("id")).order_by("enrollment_date__month")),

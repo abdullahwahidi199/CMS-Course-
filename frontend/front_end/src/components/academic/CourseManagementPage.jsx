@@ -1,3 +1,5 @@
+import ToastMessage from "../shared/ToastMessage.jsx";
+import { useToastState } from "../../hooks/useToast.js";
 import { useEffect, useMemo, useState } from "react";
 import { Archive, BookOpen, Eye, Pencil, Plus, RefreshCcw, RotateCcw, Save, XCircle } from "lucide-react";
 import DataTable from "../shared/DataTable";
@@ -59,7 +61,7 @@ function CourseModal({ course, onClose, onSaved }) {
             <XCircle size={20} />
           </button>
         </div>
-        {error ? <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
+        {error ? <ToastMessage message={error} type="error" /> : null}
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Course Name</span>
@@ -101,7 +103,7 @@ export default function CourseManagementPage() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [editing, setEditing] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -164,7 +166,7 @@ export default function CourseManagementPage() {
         }
       />
 
-      {message ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div> : null}
+
 
       <DataTable
         title="All Courses"

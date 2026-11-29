@@ -9,6 +9,7 @@ from rest_framework.routers import DefaultRouter
 from .views import get_current_tenant,update_tenant
 from .views import student_dashboard, student_assessments, student_enrollments, student_attendance, student_fees, student_assignments, student_marks, student_announcements, student_notifications, student_invoice_download, student_payment_receipt, student_ledger_download, student_certificate_download
 from .auth_views import change_password, forgot_password, logout, me, reset_password, update_profile
+from .batch_attendance_views import BatchAttendanceRegisterView
 
 router = DefaultRouter()
 router.register(r'courses', CourseViewSet, basename="courses")
@@ -42,6 +43,7 @@ urlpatterns=[
     path('students/<int:id>/',studentDetailsView.as_view()),
     path('students/<int:id>/<str:action_name>/', student_lifecycle),
     path('classes/<int:id>/',classDetailsView.as_view()),
+    path('classes/<int:id>/attendance-register/', BatchAttendanceRegisterView.as_view(), name='batch-attendance-register'),
     path('classes/<int:id>/<str:action_name>/', batch_lifecycle),
     path('teachers/',teachersApi),
     path('teachers/<int:id>/',teacherDetailsView.as_view()),

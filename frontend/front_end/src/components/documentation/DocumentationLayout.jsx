@@ -39,6 +39,7 @@ export default function DocumentationLayout({
             <button
               type="button"
               onClick={onDarkModeToggle}
+              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
               className={classNames(
                 "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold",
                 darkMode ? "border-slate-800 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-700",
@@ -53,7 +54,7 @@ export default function DocumentationLayout({
 
       <div className="flex min-h-[calc(100vh-12rem)]">
         <DocumentationSidebar activeSlug={activeSlug} open={sidebarOpen} onClose={onSidebarClose} darkMode={darkMode} />
-        <main className={classNames("min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8", darkMode ? "bg-slate-950" : "bg-white")}>
+        <main className={classNames("min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-4", darkMode ? "bg-slate-950" : "bg-white")}>
           <div className="flex gap-10">
             <div className="min-w-0 flex-1">{children}</div>
             <DocumentationTableOfContents headings={article.headings} darkMode={darkMode} />

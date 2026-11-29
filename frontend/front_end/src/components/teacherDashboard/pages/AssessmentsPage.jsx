@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Award, BarChart3, ClipboardCheck, Plus, Save, Send } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Award, BarChart3, ClipboardCheck, Plus, Save, Send, X } from "lucide-react";
 import instance from "../../../api/axiosInstance";
 import { formatApiError } from "../../../utils/apiErrors";
 import { formatBatchLabel } from "../../../utils/batchLabel";
@@ -41,11 +41,17 @@ export default function TeacherAssessmentsPage() {
   const [enrollments, setEnrollments] = useState([]);
   const [marks, setMarks] = useState({});
   const [form, setForm] = useState(emptyAssessment);
+  const [formOpen, setFormOpen] = useState(false);
+  const formRef = useRef(null);
   const [filters, setFilters] = useState({ search: "", type: "", status: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (formOpen) formRef.current?.querySelector("input")?.focus();
+  }, [formOpen]);
 
   const load = async () => {
     setLoading(true);
@@ -114,6 +120,7 @@ export default function TeacherAssessmentsPage() {
         passing_marks: Number(form.passing_marks),
       });
       setForm({ ...emptyAssessment, batch: form.batch });
+      setFormOpen(false);
       setToast({ message: "Assessment created." });
       await load();
     } catch (err) {
@@ -164,7 +171,11 @@ export default function TeacherAssessmentsPage() {
   const rankings = [...(selected?.results || [])].sort((a, b) => Number(b.percentage) - Number(a.percentage));
 
   return (
-    <TeacherPageShell title="Assessments & Grades" description="Create quizzes, assignments, and exams, enter marks, calculate grades, and publish results.">
+    <TeacherPageShell
+      title="Assessments & Grades"
+      description="Create quizzes, assignments, and exams, enter marks, calculate grades, and publish results."
+      actions={<button type="button" className={buttonClass()} aria-expanded={formOpen} aria-controls="teacher-assessment-form" disabled={loading || saving} onClick={() => setFormOpen((current) => !current)}>{formOpen ? <X size={16} /> : <Plus size={16} />}{formOpen ? "Close form" : "New assessment"}</button>}
+    >
       <ErrorState message={error} />
       {loading ? (
         <LoadingSkeleton rows={5} />
@@ -177,9 +188,9 @@ export default function TeacherAssessmentsPage() {
             <StatTile icon={Plus} label="Final Exams" value={assessments.filter((item) => item.assessment_type === "final_exam").length} helper="Exam feature via assessments" tone="violet" />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
-            <Panel title="Create Assessment" description="Use Final Exam type for exam management.">
-              <form onSubmit={createAssessment} className="grid gap-3">
+          <div className={formOpen ? "grid gap-5 xl:grid-cols-[0.85fr_1.15fr]" : "grid gap-5"}>
+            {formOpen && <Panel title="Create Assessment" description="Use Final Exam type for exam management.">
+              <form id="teacher-assessment-form" ref={formRef} onSubmit={createAssessment} className="grid gap-3">
                 <input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 <textarea className={inputClass()} rows={3} placeholder="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -197,9 +208,12 @@ export default function TeacherAssessmentsPage() {
                   <input type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setForm({ ...form, maximum_marks: event.target.value })} placeholder="Maximum marks" />
                   <input type="number" min="0" className={inputClass()} value={form.passing_marks} onChange={(event) => setForm({ ...form, passing_marks: event.target.value })} placeholder="Passing marks" />
                 </div>
-                <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Assessment</button>
+                <div className="flex flex-wrap gap-2">
+                  <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Assessment</button>
+                  <button type="button" className={buttonClass("secondary")} disabled={saving} onClick={() => { setForm({ ...emptyAssessment, batch: form.batch }); setFormOpen(false); }}>Cancel</button>
+                </div>
               </form>
-            </Panel>
+            </Panel>}
 
             <Panel title="Assessment List" description="Search, grade, and publish results.">
               <div className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_180px]">

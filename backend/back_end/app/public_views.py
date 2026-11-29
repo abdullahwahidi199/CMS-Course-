@@ -17,6 +17,7 @@ from .models import (
     Tenant,
     TenantPublicSiteSettings,
 )
+from .public_site_defaults import default_public_site_content
 from .public_serializers import (
     PublicAchievementSerializer,
     PublicAnnouncementSerializer,
@@ -30,24 +31,7 @@ from .public_serializers import (
 
 
 def default_public_site_settings(tenant):
-    return {
-        "is_published": True,
-        "center_name": tenant.name,
-        "contact_email": tenant.email,
-        "contact_phone": tenant.phone,
-        "contact_address": tenant.address,
-        "hero_title": tenant.name,
-        "hero_primary_label": "Contact us",
-        "hero_primary_url": "contact",
-        "hero_secondary_label": "View courses",
-        "hero_secondary_url": "courses",
-        "about_title": f"About {tenant.name}",
-        "contact_title": "Contact us",
-        "chat_title": "Need help?",
-        "chat_welcome_message": "Send us a message and our team will reply soon.",
-        "seo_title": tenant.name,
-        "seo_description": f"Official public page for {tenant.name}.",
-    }
+    return {**default_public_site_content(tenant), "is_published": True}
 
 
 def get_public_site(tenant_slug):
@@ -158,7 +142,7 @@ def public_site_sitemap(request, tenant_slug):
     tenant, settings = get_public_site(tenant_slug)
     if not tenant:
         return not_found_response()
-    base_path = f"/site/{tenant.public_slug}"
+    base_path = f"/{tenant.public_slug}"
     entries = [
         url_entry(public_url(request, base_path), settings.updated_at, "1.0"),
         url_entry(public_url(request, f"{base_path}/about"), settings.updated_at, "0.7"),

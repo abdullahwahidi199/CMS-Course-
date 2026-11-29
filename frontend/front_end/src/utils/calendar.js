@@ -9,7 +9,7 @@ export const CALENDAR_MODULES = [
   "students",
   "attendance",
   "teachers",
-  "classes",
+  "batches",
   "exams",
   "assessments",
   "fees",
@@ -232,6 +232,7 @@ export function formatDateTime(value, options = {}) {
 
 export function normalizeCalendarSettings(settings = {}) {
   const normalized = { ...defaultCalendarSettings, ...settings };
+  normalized.batches_calendar = settings.batches_calendar ?? settings.classes_calendar ?? CALENDAR_TYPES.inherit;
   if (
     ![CALENDAR_TYPES.shamsi, CALENDAR_TYPES.gregorian].includes(
       normalized.default_calendar,
@@ -251,12 +252,14 @@ export function normalizeCalendarSettings(settings = {}) {
       normalized[key] = CALENDAR_TYPES.inherit;
     }
   });
+  normalized.classes_calendar = normalized.batches_calendar;
   return normalized;
 }
 
 export function getModuleCalendar(settings, module) {
   const normalized = normalizeCalendarSettings(settings);
-  const selected = normalized[`${module}_calendar`];
+  const calendarModule = module === "classes" ? "batches" : module;
+  const selected = normalized[`${calendarModule}_calendar`];
   return selected && selected !== CALENDAR_TYPES.inherit
     ? selected
     : normalized.default_calendar;

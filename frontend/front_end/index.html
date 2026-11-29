@@ -2,9 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="application-name" content="AsanLink Edu" />
+    <meta name="apple-mobile-web-app-title" content="AsanLink Edu" />
+    <meta name="description" content="Digital operations and learning management platform for educational centers, training institutes, and course providers." />
+    <meta name="theme-color" content="#0891B2" />
+    <script>
+      (() => {
+        let theme = "system";
+        try { const saved = localStorage.getItem("ems-theme"); if (["light", "dark", "system"].includes(saved)) theme = saved; } catch {}
+        const dark = theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0F172A" : "#0891B2");
+      })();
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/brand/symbol-mono-black.svg" color="#0891B2" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Education management system</title>
+    <title>AsanLink Edu | Education Management System</title>
   </head>
   <body>
     <div id="root"></div>

@@ -1,13 +1,14 @@
-import { NavLink, Outlet } from "react-router-dom";
-import Navbar from "./components/navbar";
+import { Outlet } from "react-router-dom";
+import BrandMetadata from "./components/shared/BrandMetadata";
 
 function RootLayout(){
     return(
         <>
-        <div className="flex h-screen overflow-hidden">
+        <div className="app-shell flex h-screen overflow-hidden">
             
         
         <main className="flex-1 bg-gray-100  overflow-auto">
+            <BrandMetadata />
             <Outlet/>
         </main>
         </div> 

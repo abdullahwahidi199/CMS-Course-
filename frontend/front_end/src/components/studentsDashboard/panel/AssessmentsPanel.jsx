@@ -8,7 +8,9 @@ export default function AssessmentsPanel() {
     <PanelShell title="Assessments" subtitle="Scheduled, closed, and published assessments." loading={resource.loading} error={resource.error}>
       <DataTable
         title="Assessments"
-        rows={resource.data?.assessments || []}
+        rows={(resource.data?.assessments || []).flatMap((assessment) => assessment.results?.length
+          ? assessment.results.map((result) => ({ ...assessment, ...result, id: `${assessment.id}-${result.id}`, batch: result.batch || assessment.batch }))
+          : [assessment])}
         pageSize={6}
         columns={[
           { key: "title", label: "Title" },

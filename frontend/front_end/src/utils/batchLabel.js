@@ -7,3 +7,8 @@ export function formatBatchLabel(batchLike, fallback = "-") {
   if (courseName && batchName) return `${courseName} / ${batchName}`;
   return batchName || courseName || fallback;
 }
+
+export function formatStudentBatches(student, fallback = "-") {
+  const enrollments = student?.current_enrollments || [];
+  return enrollments.length ? enrollments.map((enrollment) => formatBatchLabel(enrollment)).join("; ") : fallback;
+}

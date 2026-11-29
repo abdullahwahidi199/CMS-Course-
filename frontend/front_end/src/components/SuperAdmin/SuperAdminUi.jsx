@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, Info, Loader2, X } from "lucide-react";
+import ToastMessage from "../shared/ToastMessage";
+import { AlertTriangle, Loader2, X } from "lucide-react";
 import { statusLabel } from "./subscriptionUtils";
 
 export function SubscriptionBadge({ status }) {
@@ -61,25 +62,8 @@ export function ConfirmDialog({ title, message, confirmLabel = "Confirm", onCanc
   );
 }
 
-export function Toast({ toast, onClose }) {
-  if (!toast?.message) return null;
-  const positive = toast.type !== "error";
-  return (
-    <div className="fixed bottom-4 right-4 z-[70] w-[calc(100vw-2rem)] max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-start gap-3">
-        <div className={`mt-0.5 ${positive ? "text-emerald-600" : "text-rose-600"}`}>
-          {positive ? <CheckCircle2 size={18} /> : <Info size={18} />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-950 dark:text-white">{positive ? "Saved" : "Action failed"}</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{toast.message}</p>
-        </div>
-        <button type="button" onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <X size={16} />
-        </button>
-      </div>
-    </div>
-  );
+export function Toast({ toast }) {
+  return <ToastMessage message={toast?.message} type={toast?.type || "success"} eventKey={toast} />;
 }
 
 export function LoadingSkeleton() {

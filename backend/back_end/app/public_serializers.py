@@ -13,6 +13,7 @@ from .models import (
     TenantPublicSiteSettings,
 )
 from .shamsi import CalendarModelSerializer
+from .public_site_defaults import default_public_site_content
 
 
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -46,8 +47,17 @@ class TenantPublicSiteSettingsSerializer(CalendarModelSerializer):
         fields = "__all__"
         read_only_fields = ["tenant", "created_by", "created_at", "updated_at"]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        defaults = default_public_site_content(instance.tenant, data.get("center_name"))
+        for field, value in defaults.items():
+            current = data.get(field)
+            if current is None or current == [] or (isinstance(current, str) and not current.strip()):
+                data[field] = value
+        return data
+
     def get_public_path(self, obj):
-        return f"/site/{obj.tenant.public_slug}" if obj.tenant and obj.tenant.public_slug else ""
+        return f"/{obj.tenant.public_slug}" if obj.tenant and obj.tenant.public_slug else ""
 
     def validate_primary_color(self, value):
         if value and not HEX_COLOR_RE.match(value):

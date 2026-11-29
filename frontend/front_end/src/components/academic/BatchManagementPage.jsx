@@ -1,8 +1,16 @@
+import ToastMessage from "../shared/ToastMessage.jsx";
+import { useToastState } from "../../hooks/useToast.js";
 import { useEffect, useMemo, useState } from "react";
-import { Archive, CalendarClock, Pencil, Plus, RefreshCcw, RotateCcw, Save, XCircle } from "lucide-react";
+import { Archive, CalendarClock, CalendarDays, Pencil, Plus, RefreshCcw, RotateCcw, Save, XCircle } from "lucide-react";
 import DataTable from "../shared/DataTable";
 import PageHeader from "../shared/PageHeader";
 import instance from "../../api/axiosInstance";
+import TeacherAssignmentPicker from "./TeacherAssignmentPicker";
+import CalendarDatePicker from "../shared/CalendarDatePicker";
+import { useCalendar } from "../../hooks/useCalendar";
+import { parseDate } from "../../utils/calendar";
+import usePermissions from "../../hooks/usePermissions";
+import BatchAttendanceRegister from "./BatchAttendanceRegister.jsx";
 
 const emptyBatch = {
   name: "",
@@ -31,10 +39,13 @@ function teacherName(teacher) {
 }
 
 function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
+  const calendar = useCalendar("batches");
   const [form, setForm] = useState({
     ...emptyBatch,
     ...(batch || {}),
     course: batch?.course || "",
+    startDate: batch?.startDate ? parseDate(batch.startDate, batch.calendar_type || "gregorian") : "",
+    endDate: batch?.endDate ? parseDate(batch.endDate, batch.calendar_type || "gregorian") : "",
     teachers: batch?.teachers || batch?.teachers_details?.map((teacher) => teacher.id) || [],
     roomOfClass: batch?.roomOfClass || "",
     capacity: batch?.capacity || 0,
@@ -78,14 +89,14 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-      <form onSubmit={submit} className="w-full max-w-3xl rounded-md bg-white p-5 shadow-xl">
+      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">{batch?.id ? "Edit Batch" : "Create Batch"}</h2>
           <button type="button" onClick={onClose} className="text-gray-500">
             <XCircle size={20} />
           </button>
         </div>
-        {error ? <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
+        {error ? <ToastMessage message={error} type="error" /> : null}
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm">
@@ -115,12 +126,12 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
             </select>
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Start Date</span>
-            <input required type="date" className={inputClass()} value={form.startDate || ""} onChange={(event) => setValue("startDate", event.target.value)} />
+            <span className="mb-1 block font-medium text-gray-700">Start Date ({calendar.calendar === "shamsi" ? "Shamsi" : "Gregorian"})</span>
+            <CalendarDatePicker required module="batches" locale="en" aria-label="Batch start date" value={form.startDate || ""} onChange={(value) => setValue("startDate", value)} />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">End Date</span>
-            <input required type="date" className={inputClass()} value={form.endDate || ""} onChange={(event) => setValue("endDate", event.target.value)} />
+            <span className="mb-1 block font-medium text-gray-700">End Date ({calendar.calendar === "shamsi" ? "Shamsi" : "Gregorian"})</span>
+            <CalendarDatePicker required module="batches" locale="en" aria-label="Batch end date" value={form.endDate || ""} onChange={(value) => setValue("endDate", value)} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Start Time</span>
@@ -134,19 +145,12 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
             <span className="mb-1 block font-medium text-gray-700">Capacity</span>
             <input type="number" min="0" className={inputClass()} value={form.capacity || 0} onChange={(event) => setValue("capacity", event.target.value)} />
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Teachers</span>
-            <select
-              multiple
-              className={`${inputClass()} min-h-28`}
-              value={form.teachers.map(String)}
-              onChange={(event) => setValue("teachers", Array.from(event.target.selectedOptions).map((option) => option.value))}
-            >
-              {teachers.filter((teacher) => teacher.is_active !== false).map((teacher) => (
-                <option key={teacher.id} value={teacher.id}>{teacherName(teacher)}</option>
-              ))}
-            </select>
-          </label>
+          <TeacherAssignmentPicker
+            teachers={teachers}
+            value={form.teachers}
+            onChange={(ids) => setValue("teachers", ids)}
+            disabled={saving}
+          />
           <label className="inline-flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={form.is_active !== false} onChange={(event) => setValue("is_active", event.target.checked)} />
             Active
@@ -165,6 +169,9 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
 }
 
 export default function BatchManagementPage() {
+  const { hasPermission } = usePermissions();
+  const canViewAttendance = hasPermission("attendance.view");
+  const [attendanceBatch, setAttendanceBatch] = useState(null);
   const [batches, setBatches] = useState([]);
   const [courses, setCourses] = useState([]);
   const [teachers, setTeachers] = useState([]);
@@ -172,7 +179,7 @@ export default function BatchManagementPage() {
   const [filters, setFilters] = useState({ course: "", teacher: "", status: "all" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [, setMessage] = useToastState();
   const [editing, setEditing] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -285,7 +292,7 @@ export default function BatchManagementPage() {
         </label>
       </div>
 
-      {message ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div> : null}
+
 
       <DataTable
         title="All Batches"
@@ -295,6 +302,7 @@ export default function BatchManagementPage() {
         error={error}
         pageSize={15}
         actions={(row) => [
+          ...(canViewAttendance ? [{ label: "View full attendance", onClick: () => setAttendanceBatch(row), icon: CalendarDays }] : []),
           { label: "Edit", onClick: () => setEditing(row), icon: Pencil },
           { label: row.is_active ? "Deactivate" : "Activate", onClick: () => lifecycle(row, row.is_active ? "deactivate" : "activate"), icon: CalendarClock },
           { label: "Archive", onClick: () => lifecycle(row, "archive"), icon: Archive },
@@ -302,6 +310,7 @@ export default function BatchManagementPage() {
         ]}
       />
 
+      {attendanceBatch ? <BatchAttendanceRegister key={attendanceBatch.id} batch={attendanceBatch} onClose={() => setAttendanceBatch(null)} /> : null}
       {showCreate ? <BatchModal courses={courses} teachers={teachers} rooms={rooms} onClose={() => setShowCreate(false)} onSaved={fetchData} /> : null}
       {editing ? <BatchModal batch={editing} courses={courses} teachers={teachers} rooms={rooms} onClose={() => setEditing(null)} onSaved={fetchData} /> : null}
     </div>

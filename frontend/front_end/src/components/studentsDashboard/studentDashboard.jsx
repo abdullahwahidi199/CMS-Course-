@@ -1,3 +1,7 @@
+import "../navigation/workspace-header.css";
+import PageSearch from "../navigation/search/PageSearch";
+import ThemeSwitcher from "../../theme/ThemeSwitcher";
+import BrandLogo from "../shared/BrandLogo";
 import { useContext, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
@@ -11,7 +15,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Search,
   Settings,
   User,
   X,
@@ -44,20 +47,20 @@ function StudentSidebar({ onNavigate }) {
   };
 
   return (
-    <aside className="flex h-full flex-col bg-slate-950 text-white">
-      <div className="border-b border-slate-800 p-4">
-        <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-cyan-600 text-lg font-bold">
+    <aside className="flex h-full flex-col border-r border-slate-200 bg-white text-slate-600">
+      <div className="workspace-sidebar-brand border-b border-slate-100">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="workspace-brand-icon grid place-items-center rounded-lg bg-slate-700 font-bold text-white">
             {name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{name}</p>
-            <p className="truncate text-xs text-slate-400">Student Portal</p>
+            <p className="workspace-brand-title truncate font-semibold text-slate-900">{name}</p>
+            <p className="workspace-brand-subtitle truncate text-slate-400">Student Portal</p>
           </div>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -67,24 +70,29 @@ function StudentSidebar({ onNavigate }) {
               end={item.end}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                  isActive ? "bg-cyan-700 text-white shadow-sm" : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                `group flex items-center gap-2 rounded-md px-2 py-2 text-sm font-medium transition ${
+                  isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
                 }`
               }
             >
-              <Icon size={18} />
-              <span className="truncate">{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <Icon className={"h-4 w-4 shrink-0 " + (isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600")} />
+                  <span className="truncate">{item.label}</span>
+                </>
+              )}
             </NavLink>
           );
         })}
       </nav>
 
-      <div className="border-t border-slate-800 p-3">
+      <div className="border-t border-slate-100 p-2">
+        <div className="px-2 py-3"><BrandLogo width={152} /></div>
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
         >
-          <LogOut size={18} />
+          <LogOut className="h-4 w-4 shrink-0" />
           Logout
         </button>
       </div>
@@ -101,7 +109,7 @@ export default function StudentsDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <div className="fixed inset-y-0 left-0 z-30 hidden w-72 lg:block">
+      <div className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">
         <StudentSidebar />
       </div>
 
@@ -114,7 +122,7 @@ export default function StudentsDashboard() {
         <aside className={`absolute inset-y-0 left-0 w-80 max-w-[88vw] transition-transform duration-300 ${drawerOpen ? "translate-x-0" : "-translate-x-full"}`}>
           <button
             onClick={() => setDrawerOpen(false)}
-            className="absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-50 hover:text-slate-700"
             aria-label="Close menu"
           >
             <X size={20} />
@@ -123,35 +131,33 @@ export default function StudentsDashboard() {
         </aside>
       </div>
 
-      <div className="lg:pl-72">
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+      <div className="lg:pl-60">
+        <header className="workspace-topbar sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div className="workspace-topbar-inner">
             <button
               onClick={() => setDrawerOpen(true)}
-              className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="workspace-header-icon lg:hidden"
               aria-label="Open navigation"
             >
               <Menu size={22} />
             </button>
-            <div className="min-w-0 flex-1">
+            <div className="page-search-context min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Student Portal</p>
-              <h1 className="truncate text-base font-semibold text-slate-950 sm:text-lg">{title}</h1>
+              <h1 className="truncate text-base font-semibold text-slate-950">{title}</h1>
             </div>
-            <label className="hidden min-w-64 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500 md:flex">
-              <Search size={16} />
-              <input className="w-full bg-transparent outline-none" placeholder={`Search ${title.toLowerCase()}`} />
-            </label>
-            <NavLink to="/student/dashboard/notifications" className="relative rounded-xl p-2 text-slate-600 hover:bg-slate-100" aria-label="Notifications">
-              <Bell size={20} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-cyan-600" />
+            <PageSearch navigation={navItems} portal="student" />
+            <ThemeSwitcher />
+            <NavLink to="/student/dashboard/notifications" className="workspace-header-icon relative" aria-label="Notifications">
+              <Bell className="h-4.5 w-4.5" />
+              <span className="workspace-notification-dot absolute rounded-full bg-cyan-600" />
             </NavLink>
-            <div className="hidden h-9 w-9 place-items-center rounded-full bg-cyan-700 text-sm font-bold text-white sm:grid">
+            <div className="workspace-header-avatar hidden shrink-0 place-items-center rounded-full bg-cyan-700 font-bold text-white sm:grid">
               {name.charAt(0).toUpperCase()}
             </div>
           </div>
         </header>
 
-        <main className="min-h-[calc(100vh-4rem)] p-4 pb-10 sm:p-6">
+        <main className="min-h-[calc(100vh-3.5rem)] p-2 sm:p-3">
           <Outlet />
         </main>
       </div>

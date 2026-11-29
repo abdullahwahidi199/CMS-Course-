@@ -1,12 +1,12 @@
+import ThemeSwitcher from "../../theme/ThemeSwitcher";
+import BrandLogo from "../shared/BrandLogo";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
-  ArrowRight,
   Award,
   BookOpen,
   CalendarDays,
   CheckCircle2,
-  ChevronRight,
   Clock,
   ExternalLink,
   GraduationCap,
@@ -17,11 +17,11 @@ import {
   MessageCircle,
   Phone,
   Send,
-  Sparkles,
   X,
 } from "lucide-react";
 import instance from "../../api/axiosInstance";
 import { mediaUrl } from "../../utils/mediaUrl";
+import "./public-site.css";
 
 const fallbackImage = "/school-image.png";
 
@@ -35,17 +35,10 @@ const navItems = [
   { label: "Contact", path: "contact" },
 ];
 
-const inputClasses =
-  "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--site-primary)] focus:ring-4 focus:ring-slate-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
-
-const primaryButtonClasses =
-  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition duration-300 hover:-translate-y-0.5 hover:brightness-105 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-slate-300/40 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
-
-const secondaryButtonClasses =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-white/35 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/20 focus:outline-none focus:ring-4 focus:ring-white/20";
-
-const outlineButtonClasses =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-slate-100";
+const inputClasses = "site-input";
+const primaryButtonClasses = "site-button site-button-primary";
+const secondaryButtonClasses = "site-button site-button-secondary";
+const outlineButtonClasses = "site-button site-button-outline";
 
 function updateMeta(name, content, attribute = "name") {
   let element = document.head.querySelector(`meta[${attribute}="${name}"]`);
@@ -83,7 +76,7 @@ function absoluteUrl(value) {
 }
 
 function resolveActionUrl(tenantSlug, url) {
-  if (!url) return `/site/${tenantSlug}/contact`;
+  if (!url) return `/${tenantSlug}/contact`;
 
   if (
     /^https?:\/\//i.test(url) ||
@@ -95,11 +88,16 @@ function resolveActionUrl(tenantSlug, url) {
   }
 
   if (url.startsWith("/site/")) {
+    return url.slice("/site".length);
+  }
+
+  const rootPath = "/" + tenantSlug;
+  if (url === rootPath || ["/", "?", "#"].some((suffix) => url.startsWith(rootPath + suffix))) {
     return url;
   }
 
   const clean = url.replace(/^\/+/, "");
-  return `/site/${tenantSlug}/${clean}`;
+  return `/${tenantSlug}/${clean}`;
 }
 
 function isExternal(url = "") {
@@ -223,517 +221,111 @@ function SiteImage({ src, alt = "", ...props }) {
 
 function ActionLink({ tenantSlug, url, label, variant = "primary" }) {
   if (!label) return null;
-
   const href = resolveActionUrl(tenantSlug, url);
   const external = isExternal(href);
   const newTab = opensNewTab(href);
-
-  const classes =
-    variant === "primary" ? primaryButtonClasses : secondaryButtonClasses;
-
-  const content = (
-    <>
-      <span>{label}</span>
-      {newTab ? (
-        <ExternalLink size={16} aria-hidden="true" />
-      ) : (
-        <ArrowRight size={16} aria-hidden="true" />
-      )}
-    </>
-  );
-
-  const style =
-    variant === "primary"
-      ? { backgroundColor: "var(--site-primary)" }
-      : undefined;
-
-  if (external || href.startsWith("#")) {
-    return (
-      <a
-        className={classes}
-        href={href}
-        target={newTab ? "_blank" : undefined}
-        rel={newTab ? "noreferrer" : undefined}
-        style={style}
-      >
-        {content}
-      </a>
-    );
-  }
-
-  return (
-    <Link className={classes} to={href} style={style}>
-      {content}
-    </Link>
-  );
+  const classes = variant === "primary" ? primaryButtonClasses : secondaryButtonClasses;
+  const content = <><span>{label}</span>{newTab && <ExternalLink size={15} aria-hidden="true" />}</>;
+  return external || href.startsWith("#") ? (
+    <a className={classes} href={href} target={newTab ? "_blank" : undefined} rel={newTab ? "noreferrer" : undefined}>{content}</a>
+  ) : <Link className={classes} to={href}>{content}</Link>;
 }
 
-function SectionHeading({ eyebrow, title, text, align = "center" }) {
-  const alignment =
-    align === "left" ? "max-w-2xl text-left" : "mx-auto max-w-3xl text-center";
-
-  return (
-    <div className={`mb-10 ${alignment}`}>
-      {eyebrow ? (
-        <div
-          className={`mb-4 flex items-center gap-3 ${
-            align === "center" ? "justify-center" : ""
-          }`}
-        >
-          <span
-            className="h-px w-8"
-            style={{ backgroundColor: "var(--site-accent)" }}
-          />
-          <p
-            className="text-xs font-bold uppercase tracking-[0.2em]"
-            style={{ color: "var(--site-primary)" }}
-          >
-            {eyebrow}
-          </p>
-          {align === "center" ? (
-            <span
-              className="h-px w-8"
-              style={{ backgroundColor: "var(--site-accent)" }}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
-      <h2 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-        {title}
-      </h2>
-
-      {text ? (
-        <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">
-          {text}
-        </p>
-      ) : null}
-    </div>
-  );
+function SectionHeading({ eyebrow, title, text, align = "left" }) {
+  return <div className={`site-section-heading ${align === "center" ? "is-centered" : ""}`}>
+    {eyebrow && <p className="site-eyebrow">{eyebrow}</p>}
+    <h2>{title}</h2>
+    {text && <p className="site-section-description">{text}</p>}
+  </div>;
 }
 
-function PublicHeader({ tenantSlug, name, logo }) {
+function BrandMark({ name, logo, inverse = false }) {
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase();
+  return <span className={`site-brand-mark ${inverse ? "is-inverse" : ""}`}>
+    {logo ? <SiteImage src={mediaUrl(logo)} alt="" decoding="async" /> : <span aria-hidden="true">{initials || "EC"}</span>}
+  </span>;
+}
+
+function PublicHeader({ tenantSlug, name, logo, tenant }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
-
-  const rootPath = `/site/${tenantSlug}`;
-  const currentPath = location.pathname.replace(/\/+$/, "") || "/";
-
-  const itemIsActive = (item) => {
-    const target = item.path ? `${rootPath}/${item.path}` : rootPath;
-
-    if (!item.path) {
-      return currentPath === target;
-    }
-
-    return currentPath === target || currentPath.startsWith(`${target}/`);
-  };
-
+  const rootPath = `/${tenantSlug}`;
+  const currentPath = location.pathname.replace(/\/+$/, "");
+  const active = (item) => item.path ? currentPath.startsWith(`${rootPath}/${item.path}`) : currentPath === rootPath;
+  useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
-    setOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    const close = (event) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
   }, []);
-
-  return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 shadow-sm shadow-slate-900/[0.03] backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <Link
-          className="group flex min-w-0 items-center gap-3"
-          to={rootPath}
-          aria-label={`${name} home`}
-        >
-          <div className="relative shrink-0">
-            <div
-              className="absolute -inset-1 rounded-2xl opacity-0 blur transition duration-300 group-hover:opacity-20"
-              style={{
-                backgroundColor: "var(--site-primary)",
-              }}
-            />
-
-            <SiteImage
-              className="relative h-11 w-11 rounded-2xl border border-slate-200 bg-white object-cover shadow-sm"
-              src={sectionImage(logo)}
-              alt={name}
-              decoding="async"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <span className="block truncate text-sm font-bold tracking-tight text-slate-950 sm:max-w-xs sm:text-base">
-              {name}
-            </span>
-            <span className="hidden text-[11px] font-medium uppercase tracking-[0.16em] text-slate-400 sm:block">
-              Education Center
-            </span>
-          </div>
-        </Link>
-
-        <nav
-          className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50/90 p-1.5 lg:flex"
-          aria-label="Primary navigation"
-        >
-          {navItems.map((item) => {
-            const to = item.path ? `${rootPath}/${item.path}` : rootPath;
-
-            const active = itemIsActive(item);
-
-            return (
-              <Link
-                key={item.path || "home"}
-                to={to}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-full px-3 py-2 text-sm font-semibold transition duration-200 ${
-                  active
-                    ? "text-white shadow-sm"
-                    : "text-slate-600 hover:bg-white hover:text-slate-950 hover:shadow-sm"
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: "var(--site-primary)",
-                      }
-                    : undefined
-                }
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <button
-          className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 lg:hidden"
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-          aria-controls="public-mobile-menu"
-        >
-          {open ? <X size={21} /> : <Menu size={21} />}
-        </button>
-      </div>
-
-      {open ? (
-        <div
-          id="public-mobile-menu"
-          className="site-mobile-menu border-t border-slate-200/80 bg-white px-4 py-4 shadow-xl shadow-slate-900/5 lg:hidden"
-        >
-          <nav
-            className="mx-auto grid max-w-7xl gap-1"
-            aria-label="Mobile navigation"
-          >
-            {navItems.map((item) => {
-              const to = item.path ? `${rootPath}/${item.path}` : rootPath;
-
-              const active = itemIsActive(item);
-
-              return (
-                <Link
-                  key={item.path || "home-mobile"}
-                  to={to}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold transition ${
-                    active
-                      ? "bg-slate-100 text-slate-950"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        active ? "opacity-100" : "opacity-0"
-                      }`}
-                      style={{
-                        backgroundColor: "var(--site-primary)",
-                      }}
-                    />
-                    {item.label}
-                  </span>
-
-                  <ChevronRight size={16} />
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      ) : null}
-    </header>
-  );
+  return <header className="site-header">
+    <a className="site-skip-link" href="#site-main">Skip to content</a>
+    <div className="site-topbar"><div className="site-container">
+      <span>Learning. Opportunity. A new beginning.</span>
+      <div>{tenant.phone && <a href={`tel:${tenant.phone}`}><Phone size={12} aria-hidden="true" />{tenant.phone}</a>}{tenant.email && <a href={`mailto:${tenant.email}`}><Mail size={12} aria-hidden="true" />{tenant.email}</a>}</div>
+    </div></div>
+    <div className="site-container site-header-inner">
+      <Link className="site-brand" to={rootPath} aria-label={`${name} home`}>
+        <BrandMark name={name} logo={logo} /><span className="site-brand-text"><span className="site-brand-name">{name}</span><span className="site-brand-caption">Education & learning</span></span>
+      </Link>
+      <nav className="site-desktop-nav" aria-label="Primary navigation">
+        {navItems.map((item) => <Link key={item.path || "home"} to={item.path ? `${rootPath}/${item.path}` : rootPath} className={active(item) ? "is-active" : undefined} aria-current={active(item) ? "page" : undefined}>{item.label}</Link>)}
+      </nav>
+      <ThemeSwitcher />
+      <Link className="site-button site-button-primary site-header-cta" to={`${rootPath}/contact`}>Enquire now</Link>
+      <button className="site-menu-toggle" type="button" onClick={() => setOpen((value) => !value)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="public-mobile-menu">{open ? <X size={21} /> : <Menu size={21} />}</button>
+    </div>
+    {open && <nav id="public-mobile-menu" className="site-mobile-menu site-container" aria-label="Mobile navigation">{navItems.map((item) => <Link key={item.path || "home"} to={item.path ? `${rootPath}/${item.path}` : rootPath} className={active(item) ? "is-active" : undefined} aria-current={active(item) ? "page" : undefined}>{item.label}</Link>)}</nav>}
+  </header>;
 }
 
-function Hero({ settings, tenantSlug, centerName }) {
-  const image = sectionImage(
-    settings.hero_image,
-    settings.banner_image,
-    settings.brand_logo,
-  );
-
-  const title = settings.hero_title || settings.center_name || centerName;
-
-  return (
-    <section className="relative isolate min-h-[78svh] overflow-hidden bg-slate-950 sm:min-h-[82svh]">
-      <SiteImage
-        className="absolute inset-0 h-full w-full scale-[1.02] object-cover"
-        src={image}
-        alt={title}
-        fetchPriority="high"
-        decoding="async"
-      />
-
-      <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/25" />
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/25" />
-
-      <div
-        className="absolute -left-24 top-1/4 h-80 w-80 rounded-full opacity-20 blur-3xl"
-        style={{ backgroundColor: "var(--site-primary)" }}
-      />
-      <div
-        className="absolute -right-24 bottom-0 h-72 w-72 rounded-full opacity-20 blur-3xl"
-        style={{ backgroundColor: "var(--site-accent)" }}
-      />
-
-      <div className="relative mx-auto flex min-h-[78svh] max-w-7xl items-center px-4 py-20 sm:min-h-[82svh] sm:px-6 lg:px-8">
-        <div className="max-w-4xl text-white">
-          {settings.hero_kicker ? (
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur-md">
-              <Sparkles size={15} style={{ color: "var(--site-accent)" }} />
-              {settings.hero_kicker}
-            </div>
-          ) : null}
-
-          <h1 className="max-w-4xl text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-6xl lg:text-7xl">
-            {title}
-          </h1>
-
-          {settings.hero_subtitle ? (
-            <p className="mt-6 max-w-2xl text-base leading-7 text-white/80 sm:text-xl sm:leading-8">
-              {settings.hero_subtitle}
-            </p>
-          ) : null}
-
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <ActionLink
-              tenantSlug={tenantSlug}
-              url={settings.hero_primary_url || "contact"}
-              label={settings.hero_primary_label || "Get in touch"}
-            />
-
-            <ActionLink
-              tenantSlug={tenantSlug}
-              url={settings.hero_secondary_url || "courses"}
-              label={settings.hero_secondary_label || "Explore courses"}
-              variant="secondary"
-            />
-          </div>
-        </div>
+function Hero({ settings, tenantSlug, centerName, tenant }) {
+  const image = sectionImage(settings.hero_image, settings.banner_image);
+  return <section className="site-hero">
+    <div className="site-container site-hero-grid">
+      <div className="site-hero-copy">
+        <p className="site-eyebrow">{settings.hero_kicker || `Welcome to ${centerName}`}</p>
+        <h1>{settings.hero_title || "Your next chapter starts here."}</h1>
+        <p className="site-hero-description">{settings.hero_subtitle || `Explore courses at ${centerName}, discover your options and take the next step in your education. Our team can help with programs, schedules and enrollment.`}</p>
+        <div className="site-actions"><ActionLink tenantSlug={tenantSlug} url={settings.hero_primary_url || "courses"} label={settings.hero_primary_label || "Explore our courses"} /><ActionLink tenantSlug={tenantSlug} url={settings.hero_secondary_url || "contact"} label={settings.hero_secondary_label || "Talk to our team"} variant="secondary" /></div>
+        <div className="site-hero-topics"><span><BookOpen size={16} />Explore programs</span><span><CalendarDays size={16} />Find your schedule</span><span><MessageCircle size={16} />Ask a question</span></div>
       </div>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/30 to-transparent" />
-    </section>
-  );
+      <figure className="site-hero-visual">
+        <SiteImage src={image} alt={settings.hero_image || settings.banner_image ? centerName : "Students learning together"} fetchPriority="high" decoding="async" />
+        <figcaption><span className="site-visual-icon"><GraduationCap size={22} /></span><span><strong>{settings.tagline || "A place to learn. A path forward."}</strong><span>{tenant.address || `Discover your possibilities at ${centerName}.`}</span></span></figcaption>
+      </figure>
+    </div>
+  </section>;
 }
 
 function AboutPreview({ settings, tenantSlug, centerName }) {
-  const highlights = Array.isArray(settings.about_highlights)
-    ? settings.about_highlights
-    : [];
-
-  return (
-    <section
-      id="home-content"
-      className="relative overflow-hidden bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-8"
-    >
-      <div
-        className="absolute -right-32 top-10 h-80 w-80 rounded-full opacity-[0.06] blur-3xl"
-        style={{ backgroundColor: "var(--site-primary)" }}
-      />
-
-      <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1fr_0.95fr] lg:items-center">
-        <div>
-          <div className="mb-4 flex items-center gap-3">
-            <span
-              className="h-px w-8"
-              style={{
-                backgroundColor: "var(--site-accent)",
-              }}
-            />
-            <p
-              className="text-xs font-bold uppercase tracking-[0.2em]"
-              style={{ color: "var(--site-primary)" }}
-            >
-              About us
-            </p>
-          </div>
-
-          <h2 className="max-w-2xl text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-            {settings.about_title ||
-              `About ${settings.center_name || centerName}`}
-          </h2>
-
-          {settings.about_body ? (
-            <p className="mt-5 max-w-2xl whitespace-pre-line text-base leading-8 text-slate-600">
-              {settings.about_body}
-            </p>
-          ) : null}
-
-          {highlights.length > 0 ? (
-            <div className="mt-7 grid gap-3 sm:grid-cols-2">
-              {highlights.slice(0, 4).map((item) => (
-                <div
-                  key={item}
-                  className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4"
-                >
-                  <CheckCircle2
-                    className="mt-0.5 shrink-0"
-                    size={18}
-                    style={{
-                      color: "var(--site-primary)",
-                    }}
-                  />
-                  <span className="text-sm font-medium leading-6 text-slate-700">
-                    {item}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          <Link
-            className={`${primaryButtonClasses} mt-8`}
-            to={`/site/${tenantSlug}/about`}
-            style={{
-              backgroundColor: "var(--site-primary)",
-            }}
-          >
-            Learn more about us
-            <ArrowRight size={16} />
-          </Link>
-        </div>
-
-        <div className="relative">
-          <div
-            className="absolute -inset-4 rounded-[2.5rem] opacity-10 blur-2xl"
-            style={{ backgroundColor: "var(--site-primary)" }}
-          />
-
-          <div className="relative overflow-hidden rounded-[2rem] border border-white bg-slate-100 shadow-2xl shadow-slate-900/15">
-            <SiteImage
-              className="aspect-[4/3] w-full object-cover"
-              src={sectionImage(settings.about_image, settings.banner_image)}
-              alt={settings.about_title || settings.center_name || centerName}
-              loading="lazy"
-              decoding="async"
-            />
-
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
-          </div>
-
-          {highlights[0] ? (
-            <div className="absolute -bottom-5 left-5 right-5 flex items-center gap-3 rounded-2xl border border-white/70 bg-white/95 p-4 shadow-xl backdrop-blur sm:left-auto sm:right-6 sm:max-w-xs">
-              <div
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-                style={{
-                  backgroundColor: "var(--site-primary)",
-                }}
-              >
-                <Sparkles size={18} />
-              </div>
-
-              <p className="line-clamp-2 text-sm font-semibold leading-5 text-slate-800">
-                {highlights[0]}
-              </p>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </section>
-  );
+  const highlights = Array.isArray(settings.about_highlights) && settings.about_highlights.length ? settings.about_highlights : ["Explore courses and learning levels", "Ask about schedules and entry requirements", "Confirm fees before enrolling", "Connect with our team"];
+  return <section className="site-section site-section-tinted" id="home-content"><div className="site-container site-about-grid">
+    <div><SectionHeading eyebrow="Get to know us" title={settings.about_title || `About ${centerName}`} />
+      <p className="site-about-copy">{settings.about_body || `${centerName} is a place to explore your next step in education. Browse our programs and speak with our team about your interests, current level and learning goals.`}</p>
+      <Link className="site-text-link" to={`/${tenantSlug}/about`}>More about our center</Link>
+    </div>
+    {settings.about_image ? <div className="site-about-visual"><SiteImage src={mediaUrl(settings.about_image)} alt={centerName} loading="lazy" decoding="async" /><ul className="site-highlight-list">{highlights.slice(0, 4).map((item, index) => <li key={`${index}-${item}`}><CheckCircle2 size={17} aria-hidden="true" /><span>{item}</span></li>)}</ul></div> : <div className="site-about-panel"><span className="site-panel-icon"><GraduationCap size={24} /></span><h3>Make your next step an informed one.</h3><ul className="site-highlight-list">{highlights.slice(0, 4).map((item, index) => <li key={`${index}-${item}`}><CheckCircle2 size={17} aria-hidden="true" /><span>{item}</span></li>)}</ul></div>}
+  </div></section>;
 }
 
-function CourseCard({ course }) {
-  const description = course.summary || course.description;
-
-  return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-900/[0.08]">
-      <div className="relative overflow-hidden bg-slate-100">
-        <SiteImage
-          className="aspect-[16/10] w-full object-cover transition duration-700 group-hover:scale-105"
-          src={sectionImage(course.image)}
-          alt={course.title}
-          loading="lazy"
-          decoding="async"
-        />
-
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-transparent opacity-70" />
-
-        <div
-          className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-lg backdrop-blur"
-          style={{ backgroundColor: "var(--site-primary)" }}
-        >
-          <GraduationCap size={19} />
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <div className="mb-4 flex flex-wrap gap-2">
-          {course.duration ? (
-            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              {course.duration}
-            </span>
-          ) : null}
-
-          {course.level ? (
-            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              {course.level}
-            </span>
-          ) : null}
-
-          {course.mode ? (
-            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              {course.mode}
-            </span>
-          ) : null}
-        </div>
-
-        <h3 className="text-xl font-bold tracking-tight text-slate-950">
-          {course.title}
-        </h3>
-
-        {description ? (
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">
-            {description}
-          </p>
-        ) : null}
-
-        {course.price_label ? (
-          <p
-            className="mt-auto pt-5 text-sm font-bold"
-            style={{ color: "var(--site-primary)" }}
-          >
-            {course.price_label}
-          </p>
-        ) : null}
-      </div>
-    </article>
-  );
+function CourseCard({ course, tenantSlug, centerName }) {
+  const description = course.summary?.trim() || course.description?.trim() || `Explore ${course.title} at ${centerName}. Contact our team to discuss course content, your starting level and the next available class.`;
+  return <article className="site-course-card">
+    {course.image ? <div className="site-course-image"><SiteImage src={mediaUrl(course.image)} alt={course.title} loading="lazy" decoding="async" /></div> : <div className="site-course-heading"><span className="site-course-symbol"><BookOpen size={22} aria-hidden="true" /></span><span>Courses & programs</span></div>}
+    <div className="site-course-body"><h3>{course.title}</h3><p className="site-course-description">{description}</p>
+      <dl className="site-course-facts"><div><dt><Clock size={13} aria-hidden="true" />Duration</dt><dd>{course.duration || "Ask our team"}</dd></div><div><dt><GraduationCap size={14} aria-hidden="true" />Level</dt><dd>{course.level || "Discuss your level"}</dd></div><div><dt><BookOpen size={13} aria-hidden="true" />Format</dt><dd>{course.mode || "Confirm with us"}</dd></div></dl>
+      <div className="site-course-bottom"><span><small>Course fees</small><strong>{course.price_label || "Contact for details"}</strong></span><ActionLink tenantSlug={tenantSlug} url={course.button_url || `contact?course=${encodeURIComponent(course.title)}`} label={course.button_label || "Enquire"} variant="secondary" /></div>
+    </div>
+  </article>;
 }
 
 function NewsCard({ item, tenantSlug }) {
-  const detailUrl = `/site/${tenantSlug}/news/${item.slug}`;
+  const detailUrl = `/${tenantSlug}/news/${item.slug}`;
 
   const image = (
     <SiteImage
-      className="aspect-[16/10] w-full object-cover transition duration-700 group-hover:scale-105"
+      className="aspect-[16/8] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
       src={sectionImage(item.image)}
       alt={item.title}
       loading="lazy"
@@ -742,7 +334,7 @@ function NewsCard({ item, tenantSlug }) {
   );
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-900/[0.08]">
+    <article className="site-content-card group flex h-full flex-col overflow-hidden border border-slate-200/80 bg-white">
       <div className="relative overflow-hidden bg-slate-100">
         {item.slug ? (
           <Link to={detailUrl} aria-label={item.title}>
@@ -800,7 +392,6 @@ function NewsCard({ item, tenantSlug }) {
             to={detailUrl}
           >
             Read article
-            <ArrowRight size={16} />
           </Link>
         ) : null}
       </div>
@@ -811,14 +402,14 @@ function NewsCard({ item, tenantSlug }) {
 function EventCard({ event, tenantSlug }) {
   const detailUrl =
     tenantSlug && event.slug
-      ? `/site/${tenantSlug}/events/${event.slug}`
+      ? `/${tenantSlug}/events/${event.slug}`
       : null;
 
   return (
-    <article className="group rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-900/[0.07] sm:p-6">
+    <article className="site-content-card group border border-slate-200/80 bg-white p-5">
       <div className="flex gap-4 sm:gap-5">
         <time
-          className="flex h-[78px] w-[70px] shrink-0 flex-col items-center justify-center rounded-2xl text-center text-white shadow-lg"
+          className="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-2xl text-center text-white shadow-lg"
           style={{ backgroundColor: "var(--site-primary)" }}
           dateTime={event.starts_at || undefined}
         >
@@ -872,7 +463,6 @@ function EventCard({ event, tenantSlug }) {
               to={detailUrl}
             >
               View event
-              <ArrowRight size={15} />
             </Link>
           ) : null}
         </div>
@@ -883,10 +473,10 @@ function EventCard({ event, tenantSlug }) {
 
 function AchievementCard({ item }) {
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-900/[0.08]">
+    <article className="site-content-card group flex h-full flex-col overflow-hidden border border-slate-200/80 bg-white">
       <div className="relative overflow-hidden bg-slate-100">
         <SiteImage
-          className="aspect-[16/10] w-full object-cover transition duration-700 group-hover:scale-105"
+          className="aspect-[16/8] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
           src={sectionImage(item.image)}
           alt={item.title}
           loading="lazy"
@@ -951,339 +541,71 @@ function AchievementCard({ item }) {
   );
 }
 
-function HomePage({ data, tenantSlug }) {
-  const settings = data.settings;
-
-  const featuredEvents = (
-    data.upcoming_events.length ? data.upcoming_events : data.events
-  ).slice(0, 4);
-
-  return (
-    <main>
-      <Hero
-        settings={settings}
-        tenantSlug={tenantSlug}
-        centerName={data.tenant.name}
-      />
-
-      <AboutPreview
-        settings={settings}
-        tenantSlug={tenantSlug}
-        centerName={data.tenant.name}
-      />
-
-      <section className="relative overflow-hidden bg-slate-50 px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-        <div
-          className="absolute -left-40 top-20 h-96 w-96 rounded-full opacity-[0.05] blur-3xl"
-          style={{ backgroundColor: "var(--site-primary)" }}
-        />
-
-        <div className="relative mx-auto max-w-7xl">
-          <SectionHeading
-            eyebrow="Learning programs"
-            title="Courses and programs"
-            text="Explore thoughtfully designed learning paths that help students build knowledge, confidence and practical skills."
-          />
-
-          {data.courses.length ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {data.courses.slice(0, 3).map((course) => (
-                <CourseCard key={course.id} course={course} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState label="Courses will be published here soon." />
-          )}
-
-          <div className="mt-10 text-center">
-            <Link
-              className={outlineButtonClasses}
-              to={`/site/${tenantSlug}/courses`}
-            >
-              View all courses
-              <BookOpen size={17} />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <SectionHeading
-            eyebrow="Latest updates"
-            title="News and announcements"
-            text="Stay informed about academic updates, community news and important announcements."
-          />
-
-          {data.announcements.length ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {data.announcements.slice(0, 3).map((item) => (
-                <NewsCard key={item.id} item={item} tenantSlug={tenantSlug} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState label="There are no announcements yet." />
-          )}
-
-          {data.announcements.length > 3 ? (
-            <div className="mt-10 text-center">
-              <Link
-                className={outlineButtonClasses}
-                to={`/site/${tenantSlug}/news`}
-              >
-                View all news
-                <ArrowRight size={16} />
-              </Link>
-            </div>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="relative overflow-hidden bg-slate-950 px-4 py-20 text-white sm:px-6 sm:py-24 lg:px-8">
-        <div
-          className="absolute -right-32 -top-32 h-96 w-96 rounded-full opacity-20 blur-3xl"
-          style={{ backgroundColor: "var(--site-primary)" }}
-        />
-
-        <div
-          className="absolute -bottom-40 -left-32 h-96 w-96 rounded-full opacity-10 blur-3xl"
-          style={{ backgroundColor: "var(--site-accent)" }}
-        />
-
-        <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:items-start">
-          <div className="lg:sticky lg:top-28">
-            <div className="mb-4 flex items-center gap-3">
-              <span
-                className="h-px w-8"
-                style={{
-                  backgroundColor: "var(--site-accent)",
-                }}
-              />
-              <p
-                className="text-xs font-bold uppercase tracking-[0.2em]"
-                style={{ color: "var(--site-accent)" }}
-              >
-                Events
-              </p>
-            </div>
-
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Upcoming events
-            </h2>
-
-            <p className="mt-4 max-w-lg text-base leading-7 text-white/65">
-              Explore public activities, academic dates and community learning
-              sessions.
-            </p>
-
-            <Link
-              className={`${primaryButtonClasses} mt-7`}
-              to={`/site/${tenantSlug}/events`}
-              style={{
-                backgroundColor: "var(--site-primary)",
-              }}
-            >
-              Explore all events
-              <CalendarDays size={17} />
-            </Link>
-          </div>
-
-          <div className="grid gap-4">
-            {featuredEvents.length ? (
-              featuredEvents.map((event) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  tenantSlug={tenantSlug}
-                />
-              ))
-            ) : (
-              <EmptyState label="No upcoming events have been published." />
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <SectionHeading
-            eyebrow="Success stories"
-            title="Achievements"
-            text="Celebrating milestones, student success and accomplishments across our learning community."
-          />
-
-          {data.achievements.length ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {data.achievements.slice(0, 3).map((item) => (
-                <AchievementCard key={item.id} item={item} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState label="Achievements will be published here soon." />
-          )}
-
-          {data.achievements.length > 3 ? (
-            <div className="mt-10 text-center">
-              <Link
-                className={outlineButtonClasses}
-                to={`/site/${tenantSlug}/achievements`}
-              >
-                View all achievements
-                <Award size={17} />
-              </Link>
-            </div>
-          ) : null}
-        </div>
-      </section>
-
-      <ContactCta settings={settings} tenantSlug={tenantSlug} />
-    </main>
-  );
+function ProgramOverview({ data, tenantSlug, preview = false }) {
+  const courses = preview ? data.courses.slice(0, 3) : data.courses;
+  return <>
+    <div className="site-heading-row"><SectionHeading eyebrow="Courses & programs" title="Find your next step." text={`Explore learning opportunities at ${data.tenant.name}. Ask us which program fits your goals.`} />{preview && courses.length > 0 && <Link className={outlineButtonClasses} to={`/${tenantSlug}/courses`}>View all courses</Link>}</div>
+    {courses.length ? <div className="site-card-grid">{courses.map((course) => <CourseCard key={course.id} course={course} tenantSlug={tenantSlug} centerName={data.tenant.name} />)}</div> : <div className="site-program-guidance"><span className="site-panel-icon"><BookOpen size={25} aria-hidden="true" /></span><div><h3>Let’s find the right course for you.</h3><p>Tell us what you would like to study. Our team can share current programs, explain entry levels and help you plan around available class times.</p></div><Link className={primaryButtonClasses} to={`/${tenantSlug}/contact`}>Ask about courses</Link></div>}
+  </>;
 }
 
-function PageShell({ title, image, children, eyebrow = "Discover" }) {
-  return (
-    <>
-      <section className="relative isolate overflow-hidden bg-slate-950 px-4 py-20 text-white sm:px-6 sm:py-28 lg:px-8">
-        <SiteImage
-          className="absolute inset-0 -z-20 h-full w-full object-cover"
-          src={image}
-          alt=""
-          decoding="async"
-        />
+function AdmissionsGuide({ tenantSlug }) {
+  const steps = [
+    { icon: <BookOpen size={18} />, title: "Explore your options", text: "Choose a program that matches your interests and goals." },
+    { icon: <MessageCircle size={18} />, title: "Speak with our team", text: "Check the entry level, class schedule and current fees." },
+    { icon: <CheckCircle2 size={18} />, title: "Plan your enrollment", text: "Confirm the documents and next steps for your chosen course." },
+  ];
+  const questions = [
+    ["How do I choose a course?", "Tell us what you want to learn and your current experience. Our team can explain the available programs and help you decide which level to ask about."],
+    ["Where can I find fees and class times?", "Course cards show published details. For current fees, start dates and available places, contact our team with the name of the program you are interested in."],
+    ["What do I need to enroll?", "Entry requirements and registration documents depend on the program. Please confirm them with our team before enrolling or planning a visit."],
+  ];
+  return <section className="site-section"><div className="site-container site-guide-grid">
+    <div><SectionHeading eyebrow="Getting started" title="A clear path to enrollment." text="A little guidance makes the next step easier." /><ul className="site-enrollment-steps">{steps.map((step) => <li key={step.title}><span>{step.icon}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>)}</ul></div>
+    <div className="site-faq"><p className="site-eyebrow">Good to know</p><h3>Before you get started</h3>{questions.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}<p className="site-faq-contact">Have another question? <Link className="site-text-link" to={`/${tenantSlug}/contact`}>Talk to our team</Link></p></div>
+  </div></section>;
+}
 
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/45" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent" />
+function HomePage({ data, tenantSlug }) {
+  const settings = data.settings;
+  const featuredEvents = (data.upcoming_events.length ? data.upcoming_events : data.events).slice(0, 3);
+  return <main id="site-main" tabIndex={-1}>
+    <Hero settings={settings} tenantSlug={tenantSlug} centerName={data.tenant.name} tenant={data.tenant} />
+    <div className="site-quicklinks"><div className="site-container">
+      <Link to={`/${tenantSlug}/courses`}><BookOpen size={19} /><span><strong>Explore our programs</strong><span>Courses, levels and learning options</span></span></Link>
+      <Link to={`/${tenantSlug}/contact`}><CalendarDays size={19} /><span><strong>Plan your enrollment</strong><span>Ask about schedules, fees and admissions</span></span></Link>
+      {data.tenant.phone ? <a href={`tel:${data.tenant.phone}`}><Phone size={19} /><span><strong>Speak with our team</strong><span>{data.tenant.phone}</span></span></a> : <Link to={`/${tenantSlug}/contact`}><MessageCircle size={19} /><span><strong>We’re here to help</strong><span>Send us your questions</span></span></Link>}
+    </div></div>
+    <section className="site-section"><div className="site-container"><ProgramOverview data={data} tenantSlug={tenantSlug} preview /></div></section>
+    <AboutPreview settings={settings} tenantSlug={tenantSlug} centerName={data.tenant.name} />
+    <AdmissionsGuide tenantSlug={tenantSlug} />
+    {data.announcements.length > 0 && <section className="site-section site-section-tinted"><div className="site-container"><div className="site-heading-row"><SectionHeading eyebrow="From our center" title="News & announcements" text="The latest published updates from our learning community." /><Link className={outlineButtonClasses} to={`/${tenantSlug}/news`}>All news</Link></div><div className="site-card-grid">{data.announcements.slice(0, 3).map((item) => <NewsCard key={item.id} item={item} tenantSlug={tenantSlug} />)}</div></div></section>}
+    {featuredEvents.length > 0 && <section className="site-section"><div className="site-container"><div className="site-heading-row"><SectionHeading eyebrow="What’s happening" title="Events at our center" text="Activities, important dates and opportunities to connect." /><Link className={outlineButtonClasses} to={`/${tenantSlug}/events`}>All events</Link></div><div className="site-events-grid">{featuredEvents.map((event) => <EventCard key={event.id} event={event} tenantSlug={tenantSlug} />)}</div></div></section>}
+    {data.achievements.length > 0 && <section className="site-section site-section-tinted"><div className="site-container"><div className="site-heading-row"><SectionHeading eyebrow="Our community" title="Milestones & achievements" /><Link className={outlineButtonClasses} to={`/${tenantSlug}/achievements`}>All achievements</Link></div><div className="site-card-grid">{data.achievements.slice(0, 3).map((item) => <AchievementCard key={item.id} item={item} />)}</div></div></section>}
+    <ContactCta settings={settings} tenantSlug={tenantSlug} />
+  </main>;
+}
 
-        <div
-          className="absolute -right-32 top-0 -z-10 h-96 w-96 rounded-full opacity-20 blur-3xl"
-          style={{ backgroundColor: "var(--site-primary)" }}
-        />
-
-        <div className="mx-auto max-w-7xl">
-          {eyebrow ? (
-            <div className="mb-5 flex items-center gap-3">
-              <span
-                className="h-px w-8"
-                style={{
-                  backgroundColor: "var(--site-accent)",
-                }}
-              />
-
-              <p
-                className="text-xs font-bold uppercase tracking-[0.2em]"
-                style={{ color: "var(--site-accent)" }}
-              >
-                {eyebrow}
-              </p>
-            </div>
-          ) : null}
-
-          <h1 className="max-w-4xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-            {title}
-          </h1>
-        </div>
-      </section>
-
-      <main className="min-h-[45vh] bg-slate-50/80 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="mx-auto max-w-7xl">{children}</div>
-      </main>
-    </>
-  );
+function PageShell({ title, image, children, eyebrow = "Discover", description }) {
+  const { tenantSlug } = useParams();
+  return <>
+    <section className="site-page-heading"><div className="site-container"><div><div className="site-breadcrumb"><Link to={`/${tenantSlug}`}>Home</Link><span aria-hidden="true">/</span><span>{eyebrow}</span></div><h1>{title}</h1>{description && <p>{description}</p>}</div>{image && image !== fallbackImage && <SiteImage src={image} alt="" decoding="async" />}</div></section>
+    <main id="site-main" className="site-page-content" tabIndex={-1}><div className="site-container">{children}</div></main>
+  </>;
 }
 
 function AboutPage({ data }) {
   const settings = data.settings;
-  const highlights = Array.isArray(settings.about_highlights)
-    ? settings.about_highlights
-    : [];
-
-  return (
-    <PageShell
-      title={settings.about_title || `About ${data.tenant.name}`}
-      image={sectionImage(settings.about_image, settings.banner_image)}
-      eyebrow="Who we are"
-    >
-      <div
-        className={`grid gap-8 ${
-          highlights.length ? "lg:grid-cols-[1fr_0.72fr]" : "mx-auto max-w-4xl"
-        }`}
-      >
-        <article className="rounded-[2rem] border border-slate-200/80 bg-white p-6 shadow-sm sm:p-10">
-          <div
-            className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg"
-            style={{
-              backgroundColor: "var(--site-primary)",
-            }}
-          >
-            <GraduationCap size={23} />
-          </div>
-
-          <div className="whitespace-pre-line text-base leading-8 text-slate-700 sm:text-lg">
-            {settings.about_body || settings.hero_subtitle}
-          </div>
-        </article>
-
-        {highlights.length ? (
-          <aside className="rounded-[2rem] border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
-            <p
-              className="text-xs font-bold uppercase tracking-[0.18em]"
-              style={{
-                color: "var(--site-primary)",
-              }}
-            >
-              What makes us different
-            </p>
-
-            <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
-              Our highlights
-            </h2>
-
-            <div className="mt-6 grid gap-3">
-              {highlights.map((item) => (
-                <div
-                  key={item}
-                  className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4"
-                >
-                  <CheckCircle2
-                    className="mt-0.5 shrink-0"
-                    size={18}
-                    style={{
-                      color: "var(--site-primary)",
-                    }}
-                  />
-
-                  <span className="text-sm font-medium leading-6 text-slate-700">
-                    {item}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </aside>
-        ) : null}
-      </div>
-    </PageShell>
-  );
+  const highlights = Array.isArray(settings.about_highlights) ? settings.about_highlights : [];
+  return <PageShell title={settings.about_title || `About ${data.tenant.name}`} image={sectionImage(settings.about_image, settings.banner_image)} eyebrow="About our center" description={settings.tagline || "A place to learn. A path forward."}>
+    <div className="site-about-page-grid"><article className="site-surface"><span className="site-panel-icon"><GraduationCap size={25} /></span><h2>Get to know {data.tenant.name}</h2><p className="site-about-copy">{settings.about_body || `Explore learning opportunities at ${data.tenant.name}. Speak with our team about programs, your current level and the next step in your education.`}</p>{settings.about_image && <SiteImage className="site-about-page-image" src={mediaUrl(settings.about_image)} alt={data.tenant.name} loading="lazy" />}</article><aside className="site-surface"><h2>Your next step</h2><ul className="site-highlight-list">{highlights.map((item, index) => <li key={`${index}-${item}`}><CheckCircle2 size={17} /><span>{item}</span></li>)}</ul><p className="site-section-description">Browse our programs or get in touch to discuss your learning goals.</p><div className="site-actions"><ActionLink tenantSlug={data.tenant.slug} url="courses" label="Explore courses" /><ActionLink tenantSlug={data.tenant.slug} url="contact" label="Get in touch" variant="secondary" /></div></aside></div>
+  </PageShell>;
 }
 
-function CoursesPage({ data }) {
-  return (
-    <PageShell
-      title="Courses and programs"
-      image={sectionImage(data.settings.banner_image, data.settings.hero_image)}
-      eyebrow="Start learning"
-    >
-      {data.courses.length ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {data.courses.map((course) => (
-            <CourseCard key={course.id} course={course} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState label="No courses have been published yet." />
-      )}
-    </PageShell>
-  );
+function CoursesPage({ data, tenantSlug }) {
+  return <PageShell title="Courses & programs" eyebrow="Learning opportunities" description="Compare your options, check the details and speak with us about the right starting point.">
+    <ProgramOverview data={data} tenantSlug={tenantSlug} />
+  </PageShell>;
 }
 
 function NewsPage({ data, tenantSlug }) {
@@ -1910,12 +1232,12 @@ function ContactDetails({ settings, tenant }) {
   );
 }
 
-function ContactForm({ tenantSlug, source = "contact", compact = false }) {
+function ContactForm({ tenantSlug, source = "contact", compact = false, initialSubject = "" }) {
   const [form, setForm] = useState({
     visitor_name: "",
     visitor_email: "",
     visitor_phone: "",
-    subject: "",
+    subject: initialSubject,
     message: "",
     source,
     website: "",
@@ -1951,7 +1273,7 @@ function ContactForm({ tenantSlug, source = "contact", compact = false }) {
         visitor_name: "",
         visitor_email: "",
         visitor_phone: "",
-        subject: "",
+        subject: initialSubject,
         message: "",
         source,
         website: "",
@@ -2101,76 +1423,15 @@ function ContactForm({ tenantSlug, source = "contact", compact = false }) {
 }
 
 function ContactPage({ data, tenantSlug }) {
-  return (
-    <PageShell
-      title={data.settings.contact_title || "Contact us"}
-      image={sectionImage(data.settings.banner_image, data.settings.hero_image)}
-      eyebrow="Get in touch"
-    >
-      <div className="grid gap-7 lg:grid-cols-[0.85fr_1.15fr]">
-        <ContactDetails settings={data.settings} tenant={data.tenant} />
-
-        <ContactForm tenantSlug={tenantSlug} source="contact" />
-      </div>
-    </PageShell>
-  );
+  const location = useLocation();
+  const course = (new URLSearchParams(location.search).get("course") || "").slice(0, 220);
+  return <PageShell title={data.settings.contact_title || "Let’s plan your next step."} eyebrow="Contact & admissions" description="Ask about a program, confirm class details or tell us how we can help.">
+    <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]"><ContactDetails settings={data.settings} tenant={data.tenant} /><ContactForm key={`${tenantSlug}-${course}`} tenantSlug={tenantSlug} initialSubject={course ? `Course inquiry: ${course}` : ""} /></div>
+  </PageShell>;
 }
 
 function ContactCta({ settings, tenantSlug }) {
-  return (
-    <section className="relative overflow-hidden bg-slate-950 px-4 py-16 text-white sm:px-6 sm:py-20 lg:px-8">
-      <div
-        className="absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-25 blur-3xl"
-        style={{ backgroundColor: "var(--site-primary)" }}
-      />
-
-      <div
-        className="absolute -bottom-28 left-1/4 h-72 w-72 rounded-full opacity-10 blur-3xl"
-        style={{ backgroundColor: "var(--site-accent)" }}
-      />
-
-      <div className="relative mx-auto flex max-w-7xl flex-col gap-8 rounded-[2rem] border border-white/10 bg-white/[0.06] p-7 backdrop-blur sm:p-10 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-3xl">
-          <div className="flex items-center gap-3">
-            <span
-              className="h-px w-8"
-              style={{
-                backgroundColor: "var(--site-accent)",
-              }}
-            />
-
-            <p
-              className="text-xs font-bold uppercase tracking-[0.18em]"
-              style={{ color: "var(--site-accent)" }}
-            >
-              Contact
-            </p>
-          </div>
-
-          <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-            {settings.contact_title || "Ready to start your learning journey?"}
-          </h2>
-
-          <p className="mt-4 max-w-2xl text-base leading-7 text-white/65">
-            {settings.contact_body ||
-              settings.chat_welcome_message ||
-              "Speak with our team to learn more about our programs and enrollment opportunities."}
-          </p>
-        </div>
-
-        <Link
-          className={`${primaryButtonClasses} shrink-0`}
-          to={`/site/${tenantSlug}/contact`}
-          style={{
-            backgroundColor: "var(--site-primary)",
-          }}
-        >
-          Contact our team
-          <MessageCircle size={17} />
-        </Link>
-      </div>
-    </section>
-  );
+  return <section className="site-contact-cta"><div className="site-container"><div><p className="site-eyebrow">Let’s talk about your future</p><h2>{settings.contact_title || "Ready to take the next step?"}</h2><p>{settings.contact_body || "Ask us about programs, fees, class times and enrollment. We’ll help you find the information you need."}</p></div><div className="site-cta-actions"><Link className="site-button site-button-light" to={`/${tenantSlug}/contact`}><MessageCircle size={16} />Contact our team</Link>{settings.contact_phone && <a href={`tel:${settings.contact_phone}`}><Phone size={14} />{settings.contact_phone}</a>}</div></div></section>;
 }
 
 function ChatWidget({ settings, tenantSlug }) {
@@ -2291,122 +1552,17 @@ function ChatWidget({ settings, tenantSlug }) {
 }
 
 function PublicFooter({ name, logo, settings, tenant, tenantSlug }) {
-  return (
-    <footer className="bg-slate-950 px-4 pb-8 pt-16 text-white sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <div className="grid gap-10 border-b border-white/10 pb-12 md:grid-cols-2 lg:grid-cols-[1.3fr_0.7fr_1fr]">
-          <div className="max-w-md">
-            <Link
-              className="inline-flex items-center gap-3"
-              to={`/site/${tenantSlug}`}
-            >
-              <SiteImage
-                className="h-12 w-12 rounded-2xl border border-white/10 bg-white object-cover"
-                src={sectionImage(logo)}
-                alt={name}
-                loading="lazy"
-              />
-
-              <span className="text-lg font-bold">{name}</span>
-            </Link>
-
-            <p className="mt-5 text-sm leading-7 text-white/55">
-              {settings.footer_note ||
-                settings.hero_subtitle ||
-                "Supporting learners through quality education, practical skills and meaningful opportunities."}
-            </p>
-          </div>
-
-          <div>
-            <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white">
-              Explore
-            </h2>
-
-            <nav className="mt-5 grid gap-3">
-              {navItems.map((item) => {
-                const to = item.path
-                  ? `/site/${tenantSlug}/${item.path}`
-                  : `/site/${tenantSlug}`;
-
-                return (
-                  <Link
-                    key={item.path || "footer-home"}
-                    className="group inline-flex items-center gap-2 text-sm font-medium text-white/55 transition hover:text-white"
-                    to={to}
-                  >
-                    <ChevronRight
-                      className="transition group-hover:translate-x-0.5"
-                      size={14}
-                    />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div>
-            <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-white">
-              Contact
-            </h2>
-
-            <div className="mt-5 grid gap-4 text-sm text-white/55">
-              {tenant.phone ? (
-                <a
-                  className="flex items-start gap-3 transition hover:text-white"
-                  href={`tel:${tenant.phone}`}
-                >
-                  <Phone className="mt-0.5 shrink-0" size={16} />
-                  {tenant.phone}
-                </a>
-              ) : null}
-
-              {tenant.email ? (
-                <a
-                  className="flex items-start gap-3 break-all transition hover:text-white"
-                  href={`mailto:${tenant.email}`}
-                >
-                  <Mail className="mt-0.5 shrink-0" size={16} />
-                  {tenant.email}
-                </a>
-              ) : null}
-
-              {tenant.address ? (
-                <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 shrink-0" size={16} />
-                  <span className="leading-6">{tenant.address}</span>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 pt-7 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            © {new Date().getFullYear()} {name}. All rights reserved.
-          </span>
-
-          <span>
-            {settings.footer_note || "Education center public website"}
-          </span>
-        </div>
-      </div>
-    </footer>
-  );
+  return <footer className="site-footer"><div className="site-container">
+    <div className="site-footer-grid"><div><Link className="site-brand" to={`/${tenantSlug}`}><BrandMark name={name} logo={logo} inverse /><span className="site-brand-name">{name}</span></Link><p>{settings.footer_note || `Explore programs, ask questions and plan your next step with ${name}.`}</p></div>
+    <div><h2>Explore</h2><nav aria-label="Footer navigation">{navItems.map((item) => <Link key={item.path || "home"} to={item.path ? `/${tenantSlug}/${item.path}` : `/${tenantSlug}`}>{item.label}</Link>)}</nav></div>
+    <div><h2>Get in touch</h2><div className="site-footer-contact">{tenant.phone && <a href={`tel:${tenant.phone}`}><Phone size={15} /><span>{tenant.phone}</span></a>}{tenant.email && <a href={`mailto:${tenant.email}`}><Mail size={15} /><span>{tenant.email}</span></a>}{tenant.address && <p><MapPin size={15} /><span>{tenant.address}</span></p>}{settings.office_hours && <p><Clock size={15} /><span>{settings.office_hours}</span></p>}{!tenant.phone && !tenant.email && !tenant.address && <Link to={`/${tenantSlug}/contact`}>Send our team a message</Link>}</div></div></div>
+    <div className="site-footer-bottom"><span>© {new Date().getFullYear()} {name}. All rights reserved.</span><span className="inline-flex items-center gap-3"><span>Powered by</span><Link to="/" aria-label="AsanLink Edu sign in"><BrandLogo appearance="dark" width={120} /></Link></span></div>
+  </div></footer>;
 }
 
 function EmptyState({ label }) {
-  return (
-    <div className="rounded-[1.75rem] border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-        <BookOpen size={21} />
-      </div>
-
-      <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-500">
-        {label}
-      </p>
-    </div>
-  );
+  const { tenantSlug } = useParams();
+  return <div className="site-empty"><span className="site-panel-icon"><BookOpen size={23} /></span><h2>{label}</h2><p>For current information, please get in touch with our team.</p><Link className={outlineButtonClasses} to={`/${tenantSlug}/contact`}>Contact our center</Link></div>;
 }
 
 function LoadingState() {
@@ -2680,83 +1836,12 @@ export default function PublicSite({ page }) {
 
   return (
     <div
-      className="min-h-screen overflow-x-hidden bg-white font-sans text-slate-900 antialiased selection:bg-[var(--site-primary)] selection:text-white"
+      className="public-site min-h-screen bg-white font-sans text-slate-900 antialiased selection:bg-[var(--site-primary)] selection:text-white"
       style={rootStyle}
     >
-      <style>{`
-        html {
-          scroll-behavior: smooth;
-        }
 
-        @keyframes public-page-enter {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
 
-        @keyframes public-menu-enter {
-          from {
-            opacity: 0;
-            transform: translateY(-8px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes public-chat-enter {
-          from {
-            opacity: 0;
-            transform: translateY(14px) scale(0.98);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
-        .site-page-enter {
-          animation: public-page-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        .site-mobile-menu {
-          animation: public-menu-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        .site-chat-enter {
-          transform-origin: bottom right;
-          animation: public-chat-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          html {
-            scroll-behavior: auto;
-          }
-
-          .site-page-enter,
-          .site-mobile-menu,
-          .site-chat-enter {
-            animation: none;
-          }
-
-          *,
-          *::before,
-          *::after {
-            scroll-behavior: auto !important;
-            transition-duration: 0.01ms !important;
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-          }
-        }
-      `}</style>
-
-      <PublicHeader tenantSlug={tenantSlug} name={name} logo={logo} />
+      <PublicHeader tenantSlug={tenantSlug} name={name} logo={logo} tenant={data.tenant} />
 
       <div key={location.pathname} className="site-page-enter">
         {page === "home" ? (
@@ -2765,7 +1850,7 @@ export default function PublicSite({ page }) {
 
         {page === "about" ? <AboutPage data={data} /> : null}
 
-        {page === "courses" ? <CoursesPage data={data} /> : null}
+        {page === "courses" ? <CoursesPage data={data} tenantSlug={tenantSlug} /> : null}
 
         {page === "news" ? (
           <NewsPage data={data} tenantSlug={tenantSlug} />

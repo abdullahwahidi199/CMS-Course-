@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { Bell, BookOpen, CalendarCheck, ClipboardCheck, CreditCard, FileText, GraduationCap } from "lucide-react";
 import { AuthContext } from "../../AuthProvider";
 import { useApiResource } from "../../hooks/useApiResource";
-import { formatBatchLabel } from "../../utils/batchLabel";
+import { formatStudentBatches } from "../../utils/batchLabel";
 import { EmptyState } from "./panel/PanelShell";
+import StatCard from "../shared/StatCard";
 
 function money(value) {
   return Number(value || 0).toFixed(2);
@@ -17,18 +18,9 @@ function greeting() {
   return "Good evening";
 }
 
-function DashboardCard({ icon: Icon, label, value, detail, to }) {
-  const content = (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="mb-3 inline-flex rounded-xl bg-cyan-50 p-2 text-cyan-700">
-        <Icon size={20} />
-      </div>
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-slate-950">{value}</p>
-      {detail ? <p className="mt-1 text-xs text-slate-500">{detail}</p> : null}
-    </div>
-  );
-  return to ? <Link to={to}>{content}</Link> : content;
+function DashboardCard({ icon, label, value, detail, to }) {
+  const content = <StatCard icon={icon} title={label} value={value} helper={detail} accent="border-cyan-500" iconClassName="bg-cyan-50 text-cyan-700" />;
+  return to ? <Link to={to} className="block h-full rounded-xl transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-cyan-600">{content}</Link> : content;
 }
 
 function MiniList({ rows, empty, render }) {
@@ -54,28 +46,22 @@ export default function Homepage() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl bg-gradient-to-r from-cyan-700 to-slate-900 p-5 text-white shadow-sm sm:p-6">
+      <section className="rounded-xl bg-gradient-to-r from-cyan-700 to-slate-900 p-4 text-white shadow-sm">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-sm text-cyan-100">{greeting()}</p>
-            <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">{name}</h2>
+            <h2 className="mt-1 text-xl font-semibold sm:text-2xl">{name}</h2>
             <p className="mt-2 text-sm text-cyan-100">
-              {formatBatchLabel(
-                {
-                  course_name: profile.data?.current_course,
-                  batch_name: profile.data?.current_batch,
-                },
-                "Current course / Current batch",
-              )}
+              {formatStudentBatches(enrollments.data || profile.data, "No current batch")}
             </p>
           </div>
-          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white/15 text-2xl font-bold">
+          <div className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-xl font-bold">
             {name.charAt(0).toUpperCase()}
           </div>
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <DashboardCard icon={CalendarCheck} label="Attendance" value={`${attendance.data?.summary?.percentage || 0}%`} detail="Overall attendance rate" to="/student/dashboard/attendance" />
         <DashboardCard icon={GraduationCap} label="GPA" value={marks.data?.summary?.gpa || 0} detail={`${marks.data?.summary?.average_score || 0}% average`} to="/student/dashboard/marks" />
         <DashboardCard icon={BookOpen} label="Current Courses" value={currentCourses} detail="Active enrollments" to="/student/dashboard/courses" />

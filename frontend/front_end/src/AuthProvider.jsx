@@ -1,11 +1,11 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from "react";
-import instance, { clearAuthStorage, getStoredTokens, storeTokens } from "./api/axiosInstance";
+import instance, { clearAuthStorage, getAuthTokens, storeTokens } from "./api/axiosInstance";
 
 export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [tokens, setTokens] = useState(getStoredTokens);
+  const [tokens, setTokens] = useState(getAuthTokens);
   const [permissions, setPermissions] = useState([]);
   const [menus, setMenus] = useState([]);
   const [tenant, setTenant] = useState(null);
@@ -13,7 +13,7 @@ export const AuthProvider = ({ children }) => {
   const [initializing, setInitializing] = useState(true);
 
   const hydrate = useCallback(async () => {
-    const savedTokens = getStoredTokens() || JSON.parse(sessionStorage.getItem("tokens") || "null");
+    const savedTokens = getAuthTokens();
     if (!savedTokens) {
       setInitializing(false);
       return null;
@@ -45,7 +45,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(async () => {
-    const currentTokens = getStoredTokens() || JSON.parse(sessionStorage.getItem("tokens") || "null");
+    const currentTokens = getAuthTokens();
     try {
       if (currentTokens?.refresh) {
         await instance.post("/auth/logout/", { refresh: currentTokens.refresh });

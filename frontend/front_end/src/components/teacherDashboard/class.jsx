@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import ToastMessage from "../shared/ToastMessage";
+import { useToastState } from "../../hooks/useToast";
+import CreateFormSection from "../shared/CreateFormSection";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ClipboardPlus, Save } from "lucide-react";
 import instance from "../../api/axiosInstance";
@@ -25,17 +28,19 @@ export default function ClassDetails() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [marksOpen, setMarksOpen] = useState(false);
+  const [, setMessage] = useToastState();
   const [error, setError] = useState("");
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const [classRes, assignmentRes, marksRes] = await Promise.all([
         instance.get(`/classes/${id}/`),
         instance.get("/assignments/", { params: { class_id: id } }),
-        instance.get("/marks/", { params: { class_id: id } }),
+        instance.get("/marks/", { params: { class_id: id, exam_type: examType } }),
       ]);
       setClassDetails(classRes.data);
       setAssignments(Array.isArray(assignmentRes.data) ? assignmentRes.data : assignmentRes.data?.results || []);
@@ -54,13 +59,13 @@ export default function ClassDetails() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, examType]);
 
   useEffect(() => {
     fetchData();
-  }, [id]);
+  }, [fetchData]);
 
-  const students = classDetails?.student || [];
+  const students = (classDetails?.enrollments || []).map((enrollment) => ({ id: enrollment.student, name: enrollment.student_name, enrollment: enrollment.id }));
   const stats = useMemo(() => {
     const graded = students.filter((student) => marks[student.id]?.marks_obtained !== undefined && marks[student.id]?.marks_obtained !== "").length;
     const average = graded ? students.reduce((total, student) => total + Number(marks[student.id]?.marks_obtained || 0), 0) / graded : 0;
@@ -80,9 +85,10 @@ export default function ClassDetails() {
     try {
       for (const student of students) {
         const mark = marks[student.id];
-        if (!mark?.marks_obtained && !mark?.id) continue;
+        if ((mark?.marks_obtained === undefined || mark.marks_obtained === "") && !mark?.id) continue;
         const payload = {
           student: student.id,
+          enrollment: student.enrollment,
           exam_type: examType,
           exam_date: examDate,
           marks_obtained: Number(mark?.marks_obtained || 0),
@@ -94,6 +100,7 @@ export default function ClassDetails() {
         if (mark?.id) await instance.patch(`/marks/${mark.id}/`, payload);
         else await instance.post("/marks/", payload);
       }
+      setMarksOpen(false);
       setMessage("Marks saved.");
       await fetchData();
     } catch (err) {
@@ -115,6 +122,7 @@ export default function ClassDetails() {
         total_marks: Number(assignmentForm.total_marks || 100),
       });
       setAssignmentForm({ title: "", discription: "", due_date: today(), total_marks: 100 });
+      setCreateOpen(false);
       setMessage("Assignment created.");
       await fetchData();
     } catch (err) {
@@ -137,8 +145,8 @@ export default function ClassDetails() {
       title={classDetails?.name || "Class Details"}
       description={`${classDetails?.course_name || "Course"} / ${classDetails?.start_time || "-"} - ${classDetails?.end_time || "-"}`}
     >
-      {message ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div> : null}
-      {error ? <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
+
+      <ToastMessage message={error} type="error" />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Students" value={stats.students} accent="border-cyan-600" />
@@ -148,7 +156,7 @@ export default function ClassDetails() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1.4fr_0.9fr]">
-        <form onSubmit={saveMarks} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <CreateFormSection label="Enter marks" open={marksOpen} onOpenChange={setMarksOpen} busy={saving}><form onSubmit={saveMarks} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h3 className="font-semibold text-slate-950">Marks Entry</h3>
@@ -198,10 +206,10 @@ export default function ClassDetails() {
           <button disabled={saving} className="mt-4 inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
             <Save size={16} /> Save Marks
           </button>
-        </form>
+        </form></CreateFormSection>
 
         <section className="space-y-5">
-          <form onSubmit={createAssignment} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <CreateFormSection label={"New assignment"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form onSubmit={createAssignment} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 className="mb-3 font-semibold text-slate-950">Create Assignment</h3>
             <div className="space-y-3">
               <input required className={inputClass()} placeholder="Title" value={assignmentForm.title} onChange={(event) => setAssignmentForm({ ...assignmentForm, title: event.target.value })} />
@@ -214,7 +222,7 @@ export default function ClassDetails() {
                 <ClipboardPlus size={16} /> Create
               </button>
             </div>
-          </form>
+          </form></CreateFormSection>
 
           <DataTable
             title="Assignments"

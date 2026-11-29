@@ -15,6 +15,7 @@ from .models import (
     PublicInquiry,
     TenantPublicSiteSettings,
 )
+from .public_site_defaults import default_public_site_content
 from .public_serializers import (
     PublicAchievementSerializer,
     PublicAnnouncementSerializer,
@@ -109,22 +110,7 @@ class TenantPublicSiteSettingsViewSet(OnlinePageTenantScopedViewSet):
     http_method_names = ["get", "post", "patch", "put", "head", "options"]
 
     def default_settings(self, tenant):
-        return {
-            "created_by": self.request.user,
-            "center_name": tenant.name,
-            "contact_email": tenant.email,
-            "contact_phone": tenant.phone,
-            "contact_address": tenant.address,
-            "hero_title": tenant.name,
-            "hero_primary_label": "Contact us",
-            "hero_primary_url": "contact",
-            "about_title": f"About {tenant.name}",
-            "contact_title": "Contact us",
-            "chat_title": "Need help?",
-            "chat_welcome_message": "Send us a message and our team will reply soon.",
-            "seo_title": tenant.name,
-            "seo_description": f"Official public page for {tenant.name}.",
-        }
+        return {**default_public_site_content(tenant), "created_by": self.request.user}
 
     def get_current_settings(self):
         tenant = self.get_tenant()

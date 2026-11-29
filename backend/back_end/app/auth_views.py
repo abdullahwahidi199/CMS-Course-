@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -26,7 +27,8 @@ from .auth_serializers import (
 )
 from .enterprise_permissions import HasRBACPermission
 from .models import RBACPermission, Role
-from .rbac import grouped_permissions, is_fixed_permission_role, is_student_slug, is_super_admin_slug, seed_missing_permissions
+from .services.frontend_urls import frontend_url
+from .rbac import grouped_permissions, is_fixed_permission_role, is_student_slug, is_super_admin_slug, is_teacher_slug, seed_missing_permissions
 
 User = get_user_model()
 
@@ -77,6 +79,7 @@ def forgot_password(request):
     token = default_token_generator.make_token(user)
     return Response({
         "detail": "Password reset token generated.",
+        "reset_url": frontend_url("/auth/reset-password", fragment={"uid": uid, "token": token}),
         "uid": uid,
         "token": token,
     })
@@ -231,7 +234,7 @@ class UserViewSet(TenantScopedAdminViewSet):
 class RoleViewSet(TenantScopedAdminViewSet):
     rbac_resource = "roles"
     serializer_class = RoleSerializer
-    queryset = Role.objects.prefetch_related("permissions").annotate(user_count=Count("users"))
+    queryset = Role.objects.prefetch_related("permissions").annotate(user_count=Count("users")).order_by("name", "id")
     search_fields = ["name", "slug", "description"]
     ordering_fields = ["name", "created_at"]
     filter_fields = ["is_active", "is_system"]
@@ -239,12 +242,15 @@ class RoleViewSet(TenantScopedAdminViewSet):
     fixed_role_message = "Super Admin and Student permissions cannot be modified."
 
     def get_queryset(self):
+        seed_missing_permissions(self.request.user.tenant, self.request.user)
         return super().get_queryset()
 
     def perform_create(self, serializer):
         slug = serializer.validated_data.get("slug") or slugify(serializer.validated_data["name"])
         if is_super_admin_slug(slug) or is_student_slug(slug):
             raise ValidationError({"slug": "Super Admin and Student roles are fixed system roles and cannot be created or overridden."})
+        if is_teacher_slug(slug):
+            raise ValidationError({"slug": "The Teacher role is created automatically. Edit its permissions instead."})
         serializer.save(tenant=self.request.user.tenant, slug=slug, created_by=self.request.user)
 
     def perform_update(self, serializer):
@@ -252,12 +258,18 @@ class RoleViewSet(TenantScopedAdminViewSet):
         next_slug = serializer.validated_data.get("slug", role.slug)
         if is_fixed_permission_role(role) or is_super_admin_slug(next_slug) or is_student_slug(next_slug):
             raise PermissionDenied(self.fixed_role_message)
+        if is_teacher_slug(role) and next_slug != role.slug:
+            raise ValidationError({"slug": "The Teacher role slug must stay 'teacher' so linked accounts keep their teacher workspace."})
+        if is_teacher_slug(next_slug) and not is_teacher_slug(role):
+            raise ValidationError({"slug": "The Teacher slug is reserved for the default Teacher role."})
         serializer.save()
 
     def destroy(self, request, *args, **kwargs):
         role = self.get_object()
         if is_fixed_permission_role(role):
             raise PermissionDenied(self.fixed_role_message)
+        if is_teacher_slug(role):
+            raise PermissionDenied("The default Teacher role cannot be deleted. Its permissions can be customized.")
         return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=["post"])
@@ -268,6 +280,8 @@ class RoleViewSet(TenantScopedAdminViewSet):
         name = request.data.get("name") or f"{role.name} Copy"
         if is_super_admin_slug(slugify(name)) or is_student_slug(slugify(name)):
             raise ValidationError({"name": "Super Admin and Student roles are fixed system roles and cannot be cloned or overridden."})
+        if is_teacher_slug(slugify(name)):
+            raise ValidationError({"name": "Choose another name. Teacher is the default role for teacher accounts."})
         clone = Role.objects.create(
             tenant=role.tenant,
             name=name,
@@ -295,21 +309,32 @@ class RoleViewSet(TenantScopedAdminViewSet):
         })
 
     @action(detail=False, methods=["post"], url_path="set-permission")
+    @transaction.atomic
     def set_permission(self, request):
         serializer = PermissionMatrixSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         role = serializer.validated_data["role"]
-        permission = serializer.validated_data["permission"]
         if is_super_admin_slug(role):
             raise PermissionDenied("Super Admin permissions cannot be modified.")
         if is_student_slug(role):
             raise PermissionDenied("Student permissions cannot be modified.")
-        if role.tenant != request.user.tenant and not request.user.is_super_admin:
-            return Response({"detail": "Role is outside your tenant."}, status=status.HTTP_403_FORBIDDEN)
+        if role.tenant_id != request.user.tenant_id and not request.user.is_super_admin:
+            raise PermissionDenied("Role is outside your tenant.")
+        role = Role.objects.select_for_update().get(pk=role.pk)
+
+        # Replace legacy class grants with equivalent course/batch grants before
+        # editing, so an old hidden grant cannot silently re-enable a checkbox.
+        legacy = list(role.permissions.filter(module="classes"))
+        if legacy:
+            codes = {f"{module}.{permission.action}" for permission in legacy if permission.is_active for module in ("courses", "batches")}
+            role.permissions.add(*RBACPermission.objects.filter(code__in=codes))
+            role.permissions.remove(*legacy)
+
+        selected = serializer.validated_data["permissions"]
         if serializer.validated_data["enabled"]:
-            role.permissions.add(permission)
+            role.permissions.add(*selected)
         else:
-            role.permissions.remove(permission)
+            role.permissions.remove(*selected)
         return Response(RoleSerializer(role).data)
 
 

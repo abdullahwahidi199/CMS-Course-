@@ -3,6 +3,7 @@ import { HiPencil } from "react-icons/hi";
 import { Pencil, Trash2, Save, XCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import instance from "../api/axiosInstance";
+import { mediaUrl } from "../utils/mediaUrl";
 
 function Staff() {
   const [formDisplay, setFormDisplay] = useState(false);
@@ -93,7 +94,7 @@ function Staff() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">All staff</h1>
         <button
@@ -177,7 +178,7 @@ function Staff() {
         </div>
       )}
 
-      <div className="p-6">
+      <div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {staff.map((s) => (
             <div
@@ -186,7 +187,7 @@ function Staff() {
             >
               <div className="flex justify-center items-center ">
                 <img
-                  src={`http://127.0.0.1:8000/${s.photo}`}
+                  src={mediaUrl(s.photo)}
                   className="rounded-full w-55 h-55 shadow-lg mb-4"
                 />
               </div>

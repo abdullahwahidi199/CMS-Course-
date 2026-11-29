@@ -1,0 +1,614 @@
+/* Shared appearance tokens. New UI can use these directly; legacy utilities map below. */
+:root {
+  --app-bg: #f1f5f9;
+  --app-surface: #ffffff;
+  --app-raised: #f8fafc;
+  --app-hover: #edf2f7;
+  --app-skeleton: #e2e8f0;
+  --app-line: #e2e8f0;
+  --app-line-strong: #cbd5e1;
+  --app-text: #17243b;
+  --app-secondary: #475569;
+  --app-muted: #64748b;
+  --app-subtle: #94a3b8;
+  --app-focus: #0e7490;
+}
+body, #root { background: var(--app-bg); }
+.app-shell { color: var(--app-text); background: var(--app-bg); accent-color: #0891b2; }
+.app-theme-control { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; height: 35px; border: 1px solid var(--app-line); border-radius: 8px; color: var(--app-secondary); background: var(--app-surface); }
+.app-theme-control:hover { border-color: var(--app-line-strong); background: var(--app-raised); }
+.app-theme-control:focus-within { outline: 2px solid var(--app-focus); outline-offset: 3px; }
+.app-theme-icon { position: absolute; left: 10px; pointer-events: none; color: var(--app-muted); }
+.app-theme-chevron { position: absolute; right: 9px; pointer-events: none; color: var(--app-muted); }
+.app-theme-select { appearance: none; width: 112px; height: 100%; margin: 0; padding: 0 26px 0 33px; border: 0; outline: none; border-radius: inherit; background: transparent; color: inherit; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.app-theme-select:focus-visible { outline: none; }
+.app-theme-select option { background: var(--app-surface); color: var(--app-text); }
+.app-appearance-panel { padding: 18px; border: 1px solid var(--app-line); border-radius: 12px; background: var(--app-surface); }
+.app-appearance-heading { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 17px; }
+.app-appearance-heading > span { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border: 1px solid var(--app-line); border-radius: 9px; color: var(--app-focus); background: var(--app-raised); }
+.app-appearance-heading h2 { margin: 0; color: var(--app-text); font-size: 15px; line-height: 1.5; font-weight: 600; }
+.app-appearance-heading p { margin-top: 3px; font-size: 12px; line-height: 1.6; color: var(--app-muted); }
+.app-appearance-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; border: 0; margin: 0; padding: 0; }
+.app-appearance-option { min-width: 0; padding: 10px; border: 1px solid var(--app-line); border-radius: 9px; background: var(--app-surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.app-appearance-option:hover { border-color: var(--app-line-strong); }
+.app-appearance-option[data-selected="true"] { border-color: var(--app-focus); box-shadow: 0 0 0 1px var(--app-focus); }
+.app-appearance-option:focus-within { outline: 2px solid var(--app-focus); outline-offset: 3px; }
+.app-appearance-option-title { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: var(--app-secondary); font-size: 12px; }
+.app-appearance-option-title strong { flex: 1; font-weight: 600; }
+.app-appearance-option[data-selected="true"] .app-appearance-option-title { color: var(--app-focus); }
+.app-appearance-option small { display: block; margin-top: 4px; color: var(--app-muted); font-size: 11px; line-height: 1.5; }
+.app-theme-preview { display: flex; height: 75px; padding: 7px; gap: 7px; border: 1px solid #dce4ed; border-radius: 6px; background: #f1f5f9; overflow: hidden; }
+.app-preview-sidebar { width: 22%; border: 1px solid #e2e8f0; border-radius: 3px; background: #fff; }
+.app-preview-content { display: flex; flex: 1; flex-direction: column; gap: 6px; }
+.app-preview-content > i { display: block; height: 10px; border: 1px solid #e2e8f0; border-radius: 3px; background: #fff; }
+.app-preview-content > i:last-child { flex: 1; }
+.app-preview-content > span { display: flex; gap: 5px; }
+.app-preview-content > span > i { width: 33%; height: 15px; background: #dbeafe; border-radius: 3px; }
+.app-preview-dark { background: #0c1421; border-color: #28364a; }
+.app-preview-dark .app-preview-sidebar, .app-preview-dark .app-preview-content > i { background: #172334; border-color: #29374a; }
+.app-preview-dark .app-preview-content > span > i { background: #254562; }
+.app-preview-system { background: linear-gradient(90deg, #f1f5f9 50%, #0c1421 50%); }
+.app-preview-system .app-preview-content > i { background: linear-gradient(90deg, #fff 28%, #172334 28%); border-color: #64748b55; }
+.app-preview-system .app-preview-content > span > i { background: #42658a; }
+@media (max-width: 640px) {
+  .app-theme-select { width: 49px; padding-inline: 0; color: transparent; }
+  .app-theme-select option { color: var(--app-text); }
+  .app-theme-icon { left: 8px; }
+  .app-theme-chevron { right: 5px; width: 10px; }
+  .app-appearance-panel { padding: 15px; }
+  .app-appearance-options { gap: 8px; }
+  .app-appearance-option { padding: 8px; }
+  .app-theme-preview { height: 61px; gap: 4px; padding: 5px; }
+  .app-appearance-option small { font-size: 10px; }
+}
+@media (max-width: 380px) { .app-appearance-option-title { gap: 4px; font-size: 11px; } .app-appearance-option-title > svg:last-child:not(:first-child) { width: 12px; } }
+@media (pointer: coarse) { .app-theme-control { min-height: 40px; } }
+@media screen {
+  :root[data-theme="dark"] {
+    --app-bg: #0c1421;
+    --app-surface: #131e2e;
+    --app-raised: #192637;
+    --app-hover: #213146;
+    --app-skeleton: #29384d;
+    --app-line: #29384b;
+    --app-line-strong: #40536c;
+    --app-text: #edf2f8;
+    --app-secondary: #c3cfdf;
+    --app-muted: #9aadc4;
+    --app-subtle: #8194ae;
+    --app-focus: #06b6d4;
+    scrollbar-color: #40516a #0c1421;
+  }
+  html.dark .app-shell { color: var(--app-text); background: var(--app-bg); }
+  html.dark .app-shell :where(input, textarea, select):not(:where([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="submit"], [class*="bg-"], [class~="app-theme-select"])) { background-color: var(--app-surface); color: var(--app-text); }
+  html.dark .app-shell :where(input, textarea)::placeholder { color: var(--app-subtle); opacity: 1; }
+  html.dark .app-shell :where(input, textarea, select):disabled { opacity: .65; }
+  html.dark .app-shell :where(select option) { background: var(--app-surface); color: var(--app-text); }
+  html.dark .app-shell :where(.shadow-sm, .shadow-md, .shadow-lg, .shadow-xl) { --tw-shadow-color: #00000024; }
+  html.dark .app-shell :where([class*="focus:ring-"]):focus-visible { --tw-ring-color: #38bdf81c; }
+  html.dark .app-shell :where([class~="bg-amber-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-amber-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fcd34d 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-amber-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-amber-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fcd34d 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-amber-50/30"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, color-mix(in srgb, #fcd34d 12%, var(--app-surface)) 30%, transparent); }
+  html.dark .app-shell :where([class~="bg-blue-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-blue-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-blue-100"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, #93c5fd 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-blue-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-blue-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #93c5fd 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-cyan-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-cyan-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-cyan-100"]):not(:where([class*="dark:bg-"])):hover,
+  html.dark .app-shell :where([class~="hover:bg-cyan-50"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, #67e8f9 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-cyan-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-cyan-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #67e8f9 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-cyan-50/40"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, color-mix(in srgb, #67e8f9 12%, var(--app-surface)) 40%, transparent); }
+  html.dark .app-shell :where([class~="bg-cyan-50/60"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, color-mix(in srgb, #67e8f9 12%, var(--app-surface)) 60%, transparent); }
+  html.dark .app-shell :where([class~="bg-emerald-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-emerald-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-emerald-100"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, #6ee7b7 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-emerald-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-emerald-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #6ee7b7 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-emerald-50/50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, color-mix(in srgb, #6ee7b7 12%, var(--app-surface)) 50%, transparent); }
+  html.dark .app-shell :where([class~="bg-fuchsia-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-fuchsia-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #f0abfc 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-fuchsia-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-fuchsia-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #f0abfc 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-gray-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-neutral-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-slate-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-stone-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-zinc-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-gray-100"]):not(:where([class*="dark:bg-"])):hover,
+  html.dark .app-shell :where([class~="hover:bg-slate-100"]):not(:where([class*="dark:bg-"])):hover { background-color: var(--app-bg); }
+  html.dark .app-shell :where([class~="bg-gray-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-gray-300"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-neutral-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-neutral-300"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-slate-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-slate-300"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-stone-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-stone-300"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-zinc-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-zinc-300"]):not(:where([class*="dark:bg-"])) { background-color: var(--app-skeleton); }
+  html.dark .app-shell :where([class~="bg-gray-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-neutral-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-slate-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-stone-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-zinc-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="disabled:bg-slate-50"]):not(:where([class*="dark:bg-"])):disabled,
+  html.dark .app-shell :where([class~="hover:bg-gray-50"]):not(:where([class*="dark:bg-"])):hover,
+  html.dark .app-shell :where([class~="hover:bg-slate-50"]):not(:where([class*="dark:bg-"])):hover { background-color: var(--app-raised); }
+  html.dark .app-shell :where([class~="bg-green-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-green-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #86efac 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-green-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-green-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #86efac 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-indigo-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-indigo-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #a5b4fc 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-indigo-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-indigo-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #a5b4fc 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-lime-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-lime-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #bef264 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-lime-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-lime-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #bef264 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-orange-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-orange-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fdba74 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-orange-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-orange-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fdba74 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-pink-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-pink-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #f9a8d4 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-pink-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-pink-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #f9a8d4 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-purple-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-purple-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #d8b4fe 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-purple-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-purple-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #d8b4fe 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-red-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-red-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-red-50"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, #fca5a5 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-red-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-red-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fca5a5 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-rose-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-rose-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-rose-50"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, #fda4af 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-rose-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-rose-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fda4af 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-sky-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-sky-50"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-sky-100"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, #7dd3fc 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-sky-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-sky-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #7dd3fc 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-slate-50/70"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, var(--app-raised) 70%, transparent); }
+  html.dark .app-shell :where([class~="bg-slate-50/80"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-slate-50/80"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, var(--app-raised) 80%, transparent); }
+  html.dark .app-shell :where([class~="bg-teal-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-teal-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #5eead4 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-teal-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-teal-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #5eead4 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-violet-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-violet-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #c4b5fd 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-violet-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-violet-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #c4b5fd 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-white"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="hover:bg-white"]):not(:where([class*="dark:bg-"])):hover { background-color: var(--app-surface); }
+  html.dark .app-shell :where([class~="bg-white/95"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, var(--app-surface) 95%, transparent); }
+  html.dark .app-shell :where([class~="bg-yellow-100"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-yellow-50"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fde047 12%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="bg-yellow-200"]):not(:where([class*="dark:bg-"])),
+  html.dark .app-shell :where([class~="bg-yellow-300"]):not(:where([class*="dark:bg-"])) { background-color: color-mix(in srgb, #fde047 20%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-amber-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-amber-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-amber-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-amber-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-amber-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-amber-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-amber-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-amber-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-amber-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-amber-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="hover:border-amber-200"]):not(:where([class*="dark:border-"])):hover { border-color: color-mix(in srgb, #fcd34d 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-blue-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-blue-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-blue-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-blue-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-blue-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-blue-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-blue-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-blue-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-blue-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-blue-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #93c5fd 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-cyan-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-cyan-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-cyan-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-cyan-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-cyan-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-cyan-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-cyan-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-cyan-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-cyan-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-cyan-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="hover:border-cyan-200"]):not(:where([class*="dark:border-"])):hover,
+  html.dark .app-shell :where([class~="hover:border-cyan-300"]):not(:where([class*="dark:border-"])):hover,
+  html.dark .app-shell :where([class~="hover:border-cyan-50"]):not(:where([class*="dark:border-"])):hover { border-color: color-mix(in srgb, #67e8f9 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-emerald-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-emerald-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-emerald-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-emerald-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-emerald-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-emerald-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-emerald-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-emerald-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-emerald-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-emerald-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="hover:border-emerald-200"]):not(:where([class*="dark:border-"])):hover { border-color: color-mix(in srgb, #6ee7b7 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-fuchsia-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-fuchsia-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-fuchsia-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-fuchsia-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-fuchsia-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-fuchsia-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-fuchsia-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-fuchsia-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-fuchsia-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-fuchsia-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #f0abfc 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-gray-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-gray-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-gray-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-gray-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-neutral-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-neutral-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-neutral-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-neutral-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-slate-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-slate-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-slate-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-slate-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-stone-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-stone-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-stone-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-stone-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-zinc-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-zinc-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-zinc-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-zinc-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-gray-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-gray-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-gray-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-gray-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-neutral-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-neutral-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-neutral-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-neutral-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-slate-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-slate-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-slate-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-slate-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-stone-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-stone-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-stone-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-stone-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-zinc-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-zinc-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-zinc-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-zinc-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="hover:border-slate-200"]):not(:where([class*="dark:border-"])):hover,
+  html.dark .app-shell :where([class~="hover:border-slate-300"]):not(:where([class*="dark:border-"])):hover { border-color: var(--app-line); }
+  html.dark .app-shell :where([class~="border-gray-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-gray-500"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-neutral-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-neutral-500"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-slate-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-slate-500"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-stone-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-stone-500"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-zinc-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-zinc-500"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-gray-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-gray-500"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-neutral-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-neutral-500"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-slate-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-slate-500"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-stone-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-stone-500"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-zinc-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-zinc-500"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: var(--app-line-strong); }
+  html.dark .app-shell :where([class~="border-green-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-green-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-green-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-green-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-green-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-green-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-green-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-green-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-green-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-green-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #86efac 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-indigo-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-indigo-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-indigo-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-indigo-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-indigo-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-indigo-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-indigo-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-indigo-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-indigo-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-indigo-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #a5b4fc 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-lime-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-lime-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-lime-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-lime-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-lime-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-lime-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-lime-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-lime-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-lime-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-lime-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #bef264 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-orange-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-orange-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-orange-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-orange-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-orange-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-orange-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-orange-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-orange-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-orange-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-orange-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #fdba74 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-pink-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-pink-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-pink-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-pink-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-pink-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-pink-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-pink-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-pink-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-pink-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-pink-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #f9a8d4 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-purple-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-purple-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-purple-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-purple-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-purple-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-purple-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-purple-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-purple-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-purple-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-purple-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #d8b4fe 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-red-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-red-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-red-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-red-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-red-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-red-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-red-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-red-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-red-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-red-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #fca5a5 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-rose-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-rose-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-rose-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-rose-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-rose-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-rose-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-rose-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-rose-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-rose-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-rose-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #fda4af 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-sky-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-sky-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-sky-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-sky-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-sky-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-sky-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-sky-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-sky-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-sky-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-sky-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #7dd3fc 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-slate-200/80"]):not(:where([class*="dark:border-"])) { border-color: color-mix(in srgb, var(--app-line) 80%, transparent); }
+  html.dark .app-shell :where([class~="border-teal-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-teal-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-teal-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-teal-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-teal-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-teal-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-teal-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-teal-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-teal-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-teal-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #5eead4 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-violet-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-violet-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-violet-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-violet-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-violet-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-violet-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-violet-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-violet-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-violet-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-violet-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="hover:border-violet-200"]):not(:where([class*="dark:border-"])):hover { border-color: color-mix(in srgb, #c4b5fd 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="border-yellow-100"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-yellow-200"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-yellow-300"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-yellow-400"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="border-yellow-50"]):not(:where([class*="dark:border-"])),
+  html.dark .app-shell :where([class~="divide-yellow-100"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-yellow-200"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-yellow-300"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-yellow-400"]):not(:where([class*="dark:divide-"])) > :not(:last-child),
+  html.dark .app-shell :where([class~="divide-yellow-50"]):not(:where([class*="dark:divide-"])) > :not(:last-child) { border-color: color-mix(in srgb, #fde047 28%, var(--app-surface)); }
+  html.dark .app-shell :where([class~="focus-within:ring-cyan-100"]):not(:where([class*="dark:ring-"])):focus-within,
+  html.dark .app-shell :where([class~="focus:ring-cyan-100"]):not(:where([class*="dark:ring-"])):focus,
+  html.dark .app-shell :where([class~="focus:ring-cyan-50"]):not(:where([class*="dark:ring-"])):focus,
+  html.dark .app-shell :where([class~="ring-cyan-100"]):not(:where([class*="dark:ring-"])),
+  html.dark .app-shell :where([class~="ring-cyan-200"]):not(:where([class*="dark:ring-"])) { --tw-ring-color: color-mix(in srgb, #67e8f9 20%, transparent); }
+  html.dark .app-shell :where([class~="focus:ring-blue-50"]):not(:where([class*="dark:ring-"])):focus { --tw-ring-color: color-mix(in srgb, #93c5fd 20%, transparent); }
+  html.dark .app-shell :where([class~="from-gray-50"]):not(:where([class*="dark:from-"])) { --tw-gradient-from: var(--app-raised); }
+  html.dark .app-shell :where(.group:hover) :where([class~="group-hover:text-slate-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="hover:text-gray-600"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="text-gray-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-gray-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-600"]):not(:where([class*="dark:text-"])) { color: var(--app-muted); }
+  html.dark .app-shell :where([class~="hover:bg-cyan-50/50"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, color-mix(in srgb, #67e8f9 12%, var(--app-surface)) 50%, transparent); }
+  html.dark .app-shell :where([class~="hover:bg-white/60"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, var(--app-surface) 60%, transparent); }
+  html.dark .app-shell :where([class~="hover:bg-white/70"]):not(:where([class*="dark:bg-"])):hover { background-color: color-mix(in srgb, var(--app-surface) 70%, transparent); }
+  html.dark .app-shell :where([class~="hover:text-cyan-600"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="hover:text-cyan-700"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="text-cyan-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-cyan-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-cyan-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-cyan-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-cyan-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-cyan-950"]):not(:where([class*="dark:text-"])) { color: #67e8f9; }
+  html.dark .app-shell :where([class~="hover:text-gray-700"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="hover:text-gray-800"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="hover:text-slate-700"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="hover:text-slate-800"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="text-gray-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-gray-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-800"]):not(:where([class*="dark:text-"])) { color: var(--app-secondary); }
+  html.dark .app-shell :where([class~="hover:text-gray-900"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="hover:text-slate-900"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="hover:text-slate-950"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="text-black"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-gray-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-gray-950"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-950"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-950"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-950"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-950"]):not(:where([class*="dark:text-"])) { color: var(--app-text); }
+  html.dark .app-shell :where([class~="hover:text-red-600"]):not(:where([class*="dark:text-"])):hover,
+  html.dark .app-shell :where([class~="text-red-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-red-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-red-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-red-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-red-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-red-950"]):not(:where([class*="dark:text-"])) { color: #fca5a5; }
+  html.dark .app-shell :where([class~="placeholder:text-slate-400"]):not(:where([class*="dark:text-"]))::placeholder,
+  html.dark .app-shell :where([class~="text-gray-400"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-neutral-400"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-slate-400"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-stone-400"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-zinc-400"]):not(:where([class*="dark:text-"])) { color: var(--app-subtle); }
+  html.dark .app-shell :where([class~="ring-amber-100"]):not(:where([class*="dark:ring-"])),
+  html.dark .app-shell :where([class~="ring-amber-200"]):not(:where([class*="dark:ring-"])) { --tw-ring-color: color-mix(in srgb, #fcd34d 20%, transparent); }
+  html.dark .app-shell :where([class~="ring-emerald-200"]):not(:where([class*="dark:ring-"])) { --tw-ring-color: color-mix(in srgb, #6ee7b7 20%, transparent); }
+  html.dark .app-shell :where([class~="ring-gray-200"]):not(:where([class*="dark:ring-"])),
+  html.dark .app-shell :where([class~="ring-slate-200"]):not(:where([class*="dark:ring-"])) { --tw-ring-color: var(--app-line); }
+  html.dark .app-shell :where([class~="ring-violet-200"]):not(:where([class*="dark:ring-"])) { --tw-ring-color: color-mix(in srgb, #c4b5fd 20%, transparent); }
+  html.dark .app-shell :where([class~="text-amber-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-amber-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-amber-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-amber-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-amber-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-amber-950"]):not(:where([class*="dark:text-"])) { color: #fcd34d; }
+  html.dark .app-shell :where([class~="text-blue-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-blue-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-blue-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-blue-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-blue-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-blue-950"]):not(:where([class*="dark:text-"])) { color: #93c5fd; }
+  html.dark .app-shell :where([class~="text-emerald-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-emerald-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-emerald-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-emerald-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-emerald-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-emerald-950"]):not(:where([class*="dark:text-"])) { color: #6ee7b7; }
+  html.dark .app-shell :where([class~="text-fuchsia-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-fuchsia-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-fuchsia-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-fuchsia-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-fuchsia-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-fuchsia-950"]):not(:where([class*="dark:text-"])) { color: #f0abfc; }
+  html.dark .app-shell :where([class~="text-green-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-green-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-green-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-green-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-green-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-green-950"]):not(:where([class*="dark:text-"])) { color: #86efac; }
+  html.dark .app-shell :where([class~="text-indigo-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-indigo-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-indigo-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-indigo-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-indigo-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-indigo-950"]):not(:where([class*="dark:text-"])) { color: #a5b4fc; }
+  html.dark .app-shell :where([class~="text-lime-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-lime-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-lime-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-lime-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-lime-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-lime-950"]):not(:where([class*="dark:text-"])) { color: #bef264; }
+  html.dark .app-shell :where([class~="text-orange-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-orange-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-orange-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-orange-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-orange-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-orange-950"]):not(:where([class*="dark:text-"])) { color: #fdba74; }
+  html.dark .app-shell :where([class~="text-pink-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-pink-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-pink-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-pink-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-pink-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-pink-950"]):not(:where([class*="dark:text-"])) { color: #f9a8d4; }
+  html.dark .app-shell :where([class~="text-purple-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-purple-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-purple-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-purple-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-purple-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-purple-950"]):not(:where([class*="dark:text-"])) { color: #d8b4fe; }
+  html.dark .app-shell :where([class~="text-rose-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-rose-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-rose-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-rose-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-rose-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-rose-950"]):not(:where([class*="dark:text-"])) { color: #fda4af; }
+  html.dark .app-shell :where([class~="text-sky-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-sky-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-sky-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-sky-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-sky-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-sky-950"]):not(:where([class*="dark:text-"])) { color: #7dd3fc; }
+  html.dark .app-shell :where([class~="text-teal-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-teal-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-teal-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-teal-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-teal-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-teal-950"]):not(:where([class*="dark:text-"])) { color: #5eead4; }
+  html.dark .app-shell :where([class~="text-violet-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-violet-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-violet-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-violet-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-violet-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-violet-950"]):not(:where([class*="dark:text-"])) { color: #c4b5fd; }
+  html.dark .app-shell :where([class~="text-yellow-500"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-yellow-600"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-yellow-700"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-yellow-800"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-yellow-900"]):not(:where([class*="dark:text-"])),
+  html.dark .app-shell :where([class~="text-yellow-950"]):not(:where([class*="dark:text-"])) { color: #fde047; }
+  html.dark .app-shell :where([class~="to-gray-100"]):not(:where([class*="dark:to-"])) { --tw-gradient-to: var(--app-raised); }
+}
+@media print {
+  html.dark { color-scheme: light !important; }
+  .app-theme-control, .app-appearance-panel { display: none !important; }
+  .app-shell { background: white !important; color: #0f172a !important; }
+  .app-shell [class*="dark:bg-"] { background-color: white !important; }
+  .app-shell [class*="dark:text-"] { color: #0f172a !important; }
+}
+@media (prefers-reduced-motion: reduce) { .app-theme-control, .app-appearance-option { transition: none; } }

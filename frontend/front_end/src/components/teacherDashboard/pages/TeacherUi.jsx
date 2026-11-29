@@ -1,4 +1,6 @@
-import { AlertTriangle, CheckCircle2, Search, X } from "lucide-react";
+import ToastMessage from "../../shared/ToastMessage.jsx";
+import { Search } from "lucide-react";
+import StatCard from "../../shared/StatCard";
 
 export function Panel({ title, description, actions, children, className = "" }) {
   return (
@@ -17,24 +19,15 @@ export function Panel({ title, description, actions, children, className = "" })
   );
 }
 
-export function StatTile({ icon: Icon, label, value, helper, tone = "cyan" }) {
+export function StatTile({ icon, label, value, helper, tone = "cyan" }) {
   const tones = {
-    cyan: "bg-cyan-50 text-cyan-700",
-    emerald: "bg-emerald-50 text-emerald-700",
-    amber: "bg-amber-50 text-amber-700",
-    violet: "bg-violet-50 text-violet-700",
-    rose: "bg-rose-50 text-rose-700",
+    cyan: { accent: "border-cyan-500", iconClassName: "bg-cyan-50 text-cyan-700" },
+    emerald: { accent: "border-emerald-500", iconClassName: "bg-emerald-50 text-emerald-700" },
+    amber: { accent: "border-amber-500", iconClassName: "bg-amber-50 text-amber-700" },
+    violet: { accent: "border-violet-500", iconClassName: "bg-violet-50 text-violet-700" },
+    rose: { accent: "border-rose-500", iconClassName: "bg-rose-50 text-rose-700" },
   };
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div className={`mb-4 inline-flex h-10 w-10 items-center justify-center rounded-md ${tones[tone] || tones.cyan}`}>
-        <Icon size={20} />
-      </div>
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-slate-950">{value ?? 0}</p>
-      {helper ? <p className="mt-1 text-xs text-slate-500">{helper}</p> : null}
-    </div>
-  );
+  return <StatCard title={label} value={value} helper={helper} icon={icon} {...(tones[tone] || tones.cyan)} />;
 }
 
 export function SearchBox({ value, onChange, placeholder = "Search" }) {
@@ -62,12 +55,7 @@ export function EmptyState({ title = "No records found", description = "There is
 }
 
 export function ErrorState({ message }) {
-  if (!message) return null;
-  return (
-    <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
-      {message}
-    </div>
-  );
+  return <ToastMessage message={message} type="error" />;
 }
 
 export function LoadingSkeleton({ rows = 4 }) {
@@ -80,23 +68,8 @@ export function LoadingSkeleton({ rows = 4 }) {
   );
 }
 
-export function Toast({ toast, onClose }) {
-  if (!toast?.message) return null;
-  const positive = toast.type !== "error";
-  return (
-    <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-lg border bg-white p-4 shadow-xl">
-      <div className="flex gap-3">
-        {positive ? <CheckCircle2 className="mt-0.5 text-emerald-600" size={20} /> : <AlertTriangle className="mt-0.5 text-red-600" size={20} />}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-950">{positive ? "Saved" : "Action failed"}</p>
-          <p className="mt-1 text-sm text-slate-500">{toast.message}</p>
-        </div>
-        <button type="button" onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100">
-          <X size={16} />
-        </button>
-      </div>
-    </div>
-  );
+export function Toast({ toast }) {
+  return <ToastMessage message={toast?.message} type={toast?.type || "success"} eventKey={toast} />;
 }
 
 export function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", tone = "danger", onCancel, onConfirm }) {

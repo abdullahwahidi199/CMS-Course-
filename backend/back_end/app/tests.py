@@ -410,7 +410,7 @@ class EnterpriseServiceTests(TestCase):
             startDate=date(2026, 1, 1),
             endDate=date(2026, 12, 31),
         )
-        second_enrollment = Enrollment.objects.create(tenant=self.tenant, student=second_student, course=self.course, batch=second_batch)
+        second_enrollment = Enrollment.objects.create(tenant=self.tenant, student=second_student, course=self.course, batch=second_batch, enrollment_date=date(2026, 1, 1))
         FeePlan.objects.create(
             tenant=self.tenant,
             course=self.course,
@@ -571,8 +571,9 @@ class EnterpriseServiceTests(TestCase):
         )
         generated = generate_monthly_invoices(
             tenant=self.tenant,
-            month=7,
-            year=2026,
+            month=4,
+            year=1405,
+            period_calendar=CALENDAR_SHAMSI,
             due_date=date(2026, 7, 20),
             user=self.admin,
             batch=next_batch.id,
@@ -691,7 +692,7 @@ class SummaryEndpointTests(TestCase):
         self.teacher_user = User.objects.create_user(username="summary-teacher", password="pass", role=self.teacher_role, tenant=self.tenant)
         self.other_teacher_user = User.objects.create_user(username="other-summary-teacher", password="pass", role=self.teacher_role, tenant=self.tenant)
         self.student_user = User.objects.create_user(username="summary-student", password="pass", role=self.student_role, tenant=self.tenant, phone="555")
-        seed_permissions_and_roles(self.tenant, self.admin)
+        seed_permissions_and_roles(self.tenant, self.admin, preserve_existing=False)
 
         self.teacher = Teachers.objects.create(
             tenant=self.tenant,
@@ -787,6 +788,50 @@ class SummaryEndpointTests(TestCase):
             exam_type="quiz",
         )
 
+    def test_student_detail_includes_the_full_schedule_of_current_batches(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get(f"/api/students/{self.student.id}/")
+        self.assertEqual(response.status_code, 200, response.data)
+        enrollment = response.data["current_enrollments"][0]
+        batch = enrollment["batch_details"]
+        self.assertEqual(batch["id"], self.batch.id)
+        from .shamsi import parse_calendar_date
+        self.assertEqual(parse_calendar_date(batch["startDate"], batch["calendar_type"]), self.batch.startDate)
+        self.assertEqual(parse_calendar_date(batch["endDate"], batch["calendar_type"]), self.batch.endDate)
+        self.assertEqual(len(response.data["attendances"]), 2)
+
+    def test_student_detail_includes_the_schedule_of_previous_batches(self):
+        self.enrollment.status = "completed"
+        self.enrollment.save(update_fields=["status"])
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get(f"/api/students/{self.student.id}/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["current_enrollments"], [])
+        batch = response.data["previous_enrollments"][0]["batch_details"]
+        self.assertEqual(batch["id"], self.batch.id)
+        self.assertIn("startDate", batch)
+        self.assertIn("endDate", batch)
+
+    def test_student_detail_keeps_batch_and_attendance_calendars_separate(self):
+        self.tenant.notification_settings = {
+            "calendar_settings": {
+                "default_calendar": "gregorian",
+                "classes_calendar": "gregorian",
+                "attendance_calendar": "shamsi",
+                "admissions_calendar": "shamsi",
+            }
+        }
+        self.tenant.save(update_fields=["notification_settings"])
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get(f"/api/students/{self.student.id}/")
+        self.assertEqual(response.status_code, 200, response.data)
+        enrollment = response.data["current_enrollments"][0]
+        self.assertEqual(enrollment["calendar_type"], "shamsi")
+        self.assertEqual(enrollment["batch_details"]["calendar_type"], "gregorian")
+        self.assertEqual(enrollment["batch_details"]["startDate"], self.batch.startDate.isoformat())
+        self.assertEqual(enrollment["batch_details"]["endDate"], self.batch.endDate.isoformat())
+        self.assertTrue(all(row["calendar_type"] == "shamsi" for row in response.data["attendances"]))
+
     def test_teacher_class_summary_is_scoped_and_counts_active_students(self):
         self.client.force_authenticate(user=self.teacher_user)
 
@@ -866,10 +911,11 @@ class SummaryEndpointTests(TestCase):
         response = self.client.get("/api/attendance-sessions/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["present_count"], 1)
-        self.assertEqual(response.data[0]["absent_count"], 1)
-        self.assertNotIn("records", response.data[0])
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["present_count"], 1)
+        self.assertEqual(rows[0]["absent_count"], 1)
+        self.assertNotIn("records", rows[0])
 
     def test_deactivated_student_disappears_from_current_class_work(self):
         historical_attendance_ids = set(self.student.attendances.values_list("id", flat=True))
@@ -920,8 +966,8 @@ class PublicOnlinePageTests(TestCase):
         self.admin_role_b = Role.objects.create(tenant=self.tenant_b, name="Admin", slug="admin")
         self.admin_a = User.objects.create_user(username="alpha-admin", password="pass", role=self.admin_role_a, tenant=self.tenant_a)
         self.admin_b = User.objects.create_user(username="beta-admin", password="pass", role=self.admin_role_b, tenant=self.tenant_b)
-        seed_permissions_and_roles(self.tenant_a, self.admin_a)
-        seed_permissions_and_roles(self.tenant_b, self.admin_b)
+        seed_permissions_and_roles(self.tenant_a, self.admin_a, preserve_existing=False)
+        seed_permissions_and_roles(self.tenant_b, self.admin_b, preserve_existing=False)
 
         TenantPublicSiteSettings.objects.create(
             tenant=self.tenant_a,
@@ -968,6 +1014,7 @@ class PublicOnlinePageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["tenant"]["slug"], self.tenant_a.public_slug)
+        self.assertEqual(response.data["settings"]["public_path"], f"/{self.tenant_a.public_slug}")
         titles = [item["title"] for item in response.data["announcements"]]
         self.assertEqual(titles, ["Alpha Published"])
 
@@ -1097,8 +1144,8 @@ class PublicOnlinePageTests(TestCase):
         body = response.content.decode()
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(f"/site/{self.tenant_a.public_slug}/news/{own_post.slug}", body)
-        self.assertNotIn(f"/site/{self.tenant_b.public_slug}/news/{other_post.slug}", body)
+        self.assertIn(f"/{self.tenant_a.public_slug}/news/{own_post.slug}", body)
+        self.assertNotIn(f"/{self.tenant_b.public_slug}/news/{other_post.slug}", body)
 
     def test_public_content_slugs_are_normalized_and_unique_per_tenant(self):
         first = PublicAnnouncement.objects.create(

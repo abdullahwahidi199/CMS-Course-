@@ -1,5 +1,6 @@
 import { CalendarClock, Loader2, Printer, Save } from "lucide-react";
 import { useMemo, useState } from "react";
+import { BRAND } from "../../brand";
 import instance from "../../api/axiosInstance";
 import { addMonths, formatSubscriptionPrice, getRemainingDays, getSubscriptionStatus, statusLabel, toDateInputValue } from "./subscriptionUtils";
 import { ConfirmDialog, Modal, SubscriptionBadge } from "./SuperAdminUi";
@@ -52,10 +53,11 @@ export default function SubscriptionModal({ tenant, onClose, onSaved }) {
     const expiryLabel = form.subscription_expiry || "No expiry set";
     const durationLabel = remainingDays === null ? "Unlimited" : `${Math.max(remainingDays, 0)} days`;
     const ownerName = tenant?.owner_name || tenant?.admin_name || tenant?.administrator_name || tenant?.primary_admin || "-";
-    const companyName = "Education Management System";
+    const companyName = BRAND.name;
+    const companyLogo = new URL(BRAND.assets.printLogo, window.location.origin).href;
     const companyEmail = tenant?.company_email || "support@example.com";
     const companyPhone = tenant?.company_phone || "+00 000 000 0000";
-    const companyWebsite = tenant?.company_website || "www.example.com";
+    const companyWebsite = tenant?.company_website || window.location.origin;
     const year = now.getFullYear();
     billWindow.document.write(`
       <!doctype html>
@@ -109,18 +111,15 @@ export default function SubscriptionModal({ tenant, onClose, onSaved }) {
             }
             .brand {
               display: flex;
-              gap: 14px;
-              align-items: center;
+              flex-direction: column;
+              gap: 8px;
+              align-items: flex-start;
             }
             .logo {
-              display: grid;
-              place-items: center;
-              width: 58px;
-              height: 58px;
-              border: 2px solid #0f766e;
-              color: #0f766e;
-              font-size: 22px;
-              font-weight: 800;
+              display: block;
+              width: 184px;
+              height: auto;
+              object-fit: contain;
             }
             .company { margin: 0; font-size: 21px; font-weight: 800; color: #0f172a; }
             .system { margin-top: 3px; color: #475569; font-weight: 700; }
@@ -325,11 +324,8 @@ export default function SubscriptionModal({ tenant, onClose, onSaved }) {
             <header class="topbar">
               <div>
                 <div class="brand">
-                  <div class="logo">EMS</div>
-                  <div>
-                    <h1 class="company">${escapeHtml(companyName)}</h1>
-                    <div class="system">Education Management System</div>
-                  </div>
+                  <img class="logo" src="${escapeHtml(companyLogo)}" alt="${escapeHtml(companyName)}" width="184" height="41" />
+                  <div class="system">Education Management System</div>
                 </div>
                 <div class="document-title">Software Subscription Agreement & Payment Receipt</div>
               </div>
@@ -416,7 +412,7 @@ export default function SubscriptionModal({ tenant, onClose, onSaved }) {
             </section>
 
             <footer class="footer">
-              <p>Thank you for choosing our Education Management System. This document serves as an official subscription agreement and payment receipt.</p>
+              <p>Thank you for choosing ${escapeHtml(companyName)}. This document serves as an official subscription agreement and payment receipt.</p>
               <p>For technical support or subscription renewal, please contact the system administrator.</p>
               <p>${escapeHtml(companyEmail)} | ${escapeHtml(companyPhone)} | ${escapeHtml(companyWebsite)}</p>
               <p>Copyright &copy; ${escapeHtml(year)} ${escapeHtml(companyName)}. All rights reserved.</p>

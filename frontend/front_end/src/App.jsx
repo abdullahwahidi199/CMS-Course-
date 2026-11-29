@@ -8,6 +8,7 @@ import {
   createRoutesFromElements,
   RouterProvider,
   useParams,
+  useLocation,
 } from "react-router-dom";
 import RootLayout from "./rootLayout";
 import HomePage from "./components/homePage";
@@ -22,7 +23,7 @@ import IndividualExpense from "./components/individualExpense";
 import Timetable from "./components/timetable";
 import IndividaulClass from "./components/individualClass";
 import Rooms from "./components/rooms";
-import Login from "./components/loginPage";
+import Login from "./components/LoginPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PermissionRedirect from "./components/PermissionRedirect";
 import AdminDashboard from "./components/adminDashboard";
@@ -68,6 +69,7 @@ import BatchManagementPage from "./components/academic/BatchManagementPage";
 import DocumentationPage from "./components/documentation/DocumentationPage";
 import OnlinePageManager from "./components/onlinePage/OnlinePageManager";
 import PublicSite from "./components/publicSite/PublicSite";
+import ResetPasswordPage from "./components/ResetPasswordPage";
 
 const TeacherDashboard = lazy(() => import("./components/teacherDashboard/TeacherDashboard"));
 const TeacherHomepage = lazy(() => import("./components/teacherDashboard/homepage"));
@@ -95,20 +97,28 @@ function NavigateToAdminStationery() {
   return <Navigate to={`/admin/dashboard/stationery/${section || "dashboard"}`} replace />;
 }
 
+function LegacyPublicSiteRedirect() {
+  const { tenantSlug, "*": subpath } = useParams();
+  const { search, hash } = useLocation();
+  const pathname = "/" + tenantSlug + (subpath ? "/" + subpath : "");
+  return <Navigate to={{ pathname, search, hash }} replace />;
+}
 function App() {
   const router = createBrowserRouter(
     createRoutesFromElements(
       <Route path="/" element={<RootLayout />}>
         <Route index element={<Login />} />
-        <Route path="site/:tenantSlug" element={<PublicSite page="home" />} />
-        <Route path="site/:tenantSlug/about" element={<PublicSite page="about" />} />
-        <Route path="site/:tenantSlug/courses" element={<PublicSite page="courses" />} />
-        <Route path="site/:tenantSlug/news" element={<PublicSite page="news" />} />
-        <Route path="site/:tenantSlug/news/:postSlug" element={<PublicSite page="news-detail" />} />
-        <Route path="site/:tenantSlug/events" element={<PublicSite page="events" />} />
-        <Route path="site/:tenantSlug/events/:eventSlug" element={<PublicSite page="event-detail" />} />
-        <Route path="site/:tenantSlug/achievements" element={<PublicSite page="achievements" />} />
-        <Route path="site/:tenantSlug/contact" element={<PublicSite page="contact" />} />
+        <Route path="auth/reset-password" element={<ResetPasswordPage />} />
+        <Route path="site/:tenantSlug/*" element={<LegacyPublicSiteRedirect />} />
+        <Route path=":tenantSlug" element={<PublicSite page="home" />} />
+        <Route path=":tenantSlug/about" element={<PublicSite page="about" />} />
+        <Route path=":tenantSlug/courses" element={<PublicSite page="courses" />} />
+        <Route path=":tenantSlug/news" element={<PublicSite page="news" />} />
+        <Route path=":tenantSlug/news/:postSlug" element={<PublicSite page="news-detail" />} />
+        <Route path=":tenantSlug/events" element={<PublicSite page="events" />} />
+        <Route path=":tenantSlug/events/:eventSlug" element={<PublicSite page="event-detail" />} />
+        <Route path=":tenantSlug/achievements" element={<PublicSite page="achievements" />} />
+        <Route path=":tenantSlug/contact" element={<PublicSite page="contact" />} />
 
         <Route
           path="super-admin/dashboard"

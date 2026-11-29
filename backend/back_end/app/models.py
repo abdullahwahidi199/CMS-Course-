@@ -336,6 +336,13 @@ class Enrollment(models.Model):
 
     class Meta:
         ordering = ["-enrollment_date", "student__name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "batch"],
+                condition=models.Q(status__in=["active", "pending", "suspended"], is_archived=False),
+                name="unique_open_student_batch",
+            ),
+        ]
         indexes = [
             models.Index(fields=["tenant", "status"]),
             models.Index(fields=["student", "status"]),
@@ -383,6 +390,7 @@ class Marks(models.Model):
         null=True,
         blank=True
     )
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="marks", null=True, blank=True)
     student=models.ForeignKey(Students,on_delete=models.CASCADE, related_name="marks")
     marks_obtained=models.IntegerField()
     total_marks=models.IntegerField()
@@ -405,7 +413,13 @@ class Marks(models.Model):
     created_at=models.DateTimeField(auto_now_add=True)
     class Meta:
         
-        unique_together=('student','className','exam_type')
+        constraints = [
+            models.UniqueConstraint(
+                fields=["enrollment", "exam_type"],
+                condition=models.Q(enrollment__isnull=False),
+                name="unique_enrollment_exam_marks",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.student.name} - {self.exam_type}"
@@ -487,6 +501,7 @@ class Attendance(models.Model):
     date=models.DateField()
     status=models.CharField(max_length=20,choices=Status.choices,default=Status.ABSENT)
     is_present=models.BooleanField(default=False)
+    is_marked=models.BooleanField(default=True)
     check_in_time=models.TimeField(null=True,blank=True)
     check_out_time=models.TimeField(null=True,blank=True)
     remarks=models.TextField(blank=True)
@@ -958,6 +973,9 @@ class Invoice(TenantOwnedModel):
     year = models.PositiveIntegerField()
     billing_month = models.PositiveSmallIntegerField(default=1)
     billing_year = models.PositiveIntegerField(default=2000)
+    period_calendar = models.CharField(max_length=12, choices=[("gregorian", "Gregorian"), ("shamsi", "Shamsi")], default="", blank=True)
+    period_start = models.DateField(null=True, blank=True)
+    period_end = models.DateField(null=True, blank=True)
     due_date = models.DateField()
     monthly_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
@@ -973,6 +991,10 @@ class Invoice(TenantOwnedModel):
     class Meta:
         ordering = ["-billing_year", "-billing_month", "student__name"]
         unique_together = ("tenant", "enrollment", "billing_month", "billing_year")
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "enrollment", "period_start"], name="invoice_enrollment_period_unique"),
+            models.CheckConstraint(condition=models.Q(period_end__gte=models.F("period_start")), name="invoice_period_dates_valid"),
+        ]
         indexes = [
             models.Index(fields=["tenant", "status"]),
             models.Index(fields=["student", "year", "month"]),
@@ -1002,6 +1024,8 @@ class Payment(TenantOwnedModel):
     amount_paid = models.DecimalField(max_digits=10, decimal_places=2)
     reference_number = models.CharField(max_length=100, blank=True)
     receipt_number = models.CharField(max_length=40, unique=True)
+    idempotency_key = models.UUIDField(null=True, blank=True, unique=True)
+    request_fingerprint = models.CharField(max_length=64, blank=True)
     notes = models.TextField(blank=True)
     received_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="received_payments")
 

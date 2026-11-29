@@ -1,3 +1,4 @@
+import CreateFormSection from "../../shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, FileText, Plus, Send, Users } from "lucide-react";
@@ -16,6 +17,7 @@ export default function TeacherAssignmentsPage() {
   const [form, setForm] = useState({ title: "", discription: "", due_date: todayValue(), total_marks: 100, class_assigned: "", attachment: null });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
 
@@ -65,6 +67,7 @@ export default function TeacherAssignmentsPage() {
         if (value !== null && value !== "") payload.append(key, value);
       });
       await instance.post("/assignments/", payload);
+      setCreateOpen(false);
       setToast({ message: "Assignment created and submissions prepared." });
       setForm({ title: "", discription: "", due_date: todayValue(), total_marks: 100, class_assigned: form.class_assigned, attachment: null });
       await load();
@@ -91,8 +94,8 @@ export default function TeacherAssignmentsPage() {
             <StatTile icon={Plus} label="Classes" value={classes.length} helper="Available targets" tone="violet" />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
-            <Panel title="Create Assignment" description="Attach an optional file for students.">
+          <div className="space-y-5">
+            <CreateFormSection label={"New assignment"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><Panel title="Create Assignment" description="Attach an optional file for students.">
               <form onSubmit={createAssignment} className="grid gap-3">
                 <input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 <textarea required className={inputClass()} rows={4} placeholder="Instructions / description" value={form.discription} onChange={(event) => setForm({ ...form, discription: event.target.value })} />
@@ -106,7 +109,7 @@ export default function TeacherAssignmentsPage() {
                 </div>
                 <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Assignment</button>
               </form>
-            </Panel>
+            </Panel></CreateFormSection>
 
             <Panel title="Assignments" description="Search and open submissions.">
               <div className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_160px]">

@@ -11,29 +11,42 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import os
 
+from dotenv import load_dotenv
+from .domain_config import domain_settings
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-v6)9%vgyvrm+(tbzt1r#k2!avy%zxf!j27%64y1jikng=2$eku'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = [
-    '185.197.249.94',
-    "10.10.10.158",
-    "192.168.100.71",
-    "127.0.0.1",
-    "localhost:8000",
-    "localhost",
-]
+# Deployment process variables win over the optional backend-local .env file.
+load_dotenv(BASE_DIR / ".env", override=False)
+_DOMAIN_CONFIG = domain_settings(os.environ)
+SECRET_KEY = _DOMAIN_CONFIG["SECRET_KEY"]
+DEBUG = _DOMAIN_CONFIG["DEBUG"]
+ALLOWED_HOSTS = _DOMAIN_CONFIG["ALLOWED_HOSTS"]
+FRONTEND_URL = _DOMAIN_CONFIG["FRONTEND_URL"]
+FRONTEND_ORIGINS = _DOMAIN_CONFIG["FRONTEND_ORIGINS"]
+CORS_ALLOW_ALL_ORIGINS = _DOMAIN_CONFIG["CORS_ALLOW_ALL_ORIGINS"]
+CORS_ALLOWED_ORIGIN_REGEXES = _DOMAIN_CONFIG["CORS_ALLOWED_ORIGIN_REGEXES"]
+CORS_ALLOWED_ORIGINS = _DOMAIN_CONFIG["CORS_ALLOWED_ORIGINS"]
+CORS_ALLOW_CREDENTIALS = _DOMAIN_CONFIG["CORS_ALLOW_CREDENTIALS"]
+CORS_URLS_REGEX = _DOMAIN_CONFIG["CORS_URLS_REGEX"]
+CSRF_TRUSTED_ORIGINS = _DOMAIN_CONFIG["CSRF_TRUSTED_ORIGINS"]
+SESSION_COOKIE_SECURE = _DOMAIN_CONFIG["SESSION_COOKIE_SECURE"]
+CSRF_COOKIE_SECURE = _DOMAIN_CONFIG["CSRF_COOKIE_SECURE"]
+SESSION_COOKIE_HTTPONLY = _DOMAIN_CONFIG["SESSION_COOKIE_HTTPONLY"]
+SESSION_COOKIE_DOMAIN = _DOMAIN_CONFIG["SESSION_COOKIE_DOMAIN"]
+CSRF_COOKIE_DOMAIN = _DOMAIN_CONFIG["CSRF_COOKIE_DOMAIN"]
+SESSION_COOKIE_SAMESITE = _DOMAIN_CONFIG["SESSION_COOKIE_SAMESITE"]
+CSRF_COOKIE_SAMESITE = _DOMAIN_CONFIG["CSRF_COOKIE_SAMESITE"]
+SECURE_PROXY_SSL_HEADER = _DOMAIN_CONFIG["SECURE_PROXY_SSL_HEADER"]
+USE_X_FORWARDED_HOST = _DOMAIN_CONFIG["USE_X_FORWARDED_HOST"]
+USE_X_FORWARDED_PORT = _DOMAIN_CONFIG["USE_X_FORWARDED_PORT"]
+SECURE_SSL_REDIRECT = _DOMAIN_CONFIG["SECURE_SSL_REDIRECT"]
+SECURE_SSL_HOST = _DOMAIN_CONFIG["SECURE_SSL_HOST"]
+PREPEND_WWW = _DOMAIN_CONFIG["PREPEND_WWW"]
+SECURE_HSTS_SECONDS = _DOMAIN_CONFIG["SECURE_HSTS_SECONDS"]
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _DOMAIN_CONFIG["SECURE_HSTS_INCLUDE_SUBDOMAINS"]
+SECURE_HSTS_PRELOAD = _DOMAIN_CONFIG["SECURE_HSTS_PRELOAD"]
 
 
 # Application definition
@@ -47,6 +60,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'app.apps.AppConfigCustom',
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
     "django_extensions",
 
     'corsheaders',
@@ -90,7 +104,6 @@ SIMPLE_JWT = {
 
     "UPDATE_LAST_LOGIN": True,
 }
-CORS_ALLOW_ALL_ORIGINS=True
 ROOT_URLCONF = 'back_end.urls'
 
 AUTH_USER_MODEL = "app.User"
@@ -111,25 +124,29 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'back_end.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'cms_db',
-        'USER':'cms_user',
-        'PASSWORD':'123abc,?',
-        'HOST':'localhost',
-        'PORT':'5432'
-    }
-}
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# PostgreSQL on the server: uncomment this block and comment out SQLite below.
+# Keep the existing server credentials in .env or the service environment.
 # DATABASES = {
 #     'default': {
-#         'ENGINE': 'django.db.backends.sqlite3',
-#         'NAME': BASE_DIR / 'db.sqlite3',
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': os.environ['DB_NAME'],
+#         'USER': os.environ['DB_USER'],
+#         'PASSWORD': os.environ['DB_PASSWORD'],
+#         'HOST': os.environ.get('DB_HOST', 'localhost'),
+#         'PORT': os.environ.get('DB_PORT', '5432'),
 #     }
 # }
+
+# SQLite for local development.
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
 
 
 # Password validation
@@ -160,7 +177,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL='/media/'
 MEDIA_ROOT=BASE_DIR / 'media'
 

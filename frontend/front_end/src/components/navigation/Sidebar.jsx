@@ -7,39 +7,89 @@ import { filterByPermission, isItemActive } from "./navUtils";
 import { navigationModules } from "./navigationConfig";
 import SidebarGroup from "./SidebarGroup";
 import SidebarItem from "./SidebarItem";
+import BrandLogo from "../shared/BrandLogo";
+import { BRAND } from "../../brand";
 
 export default function Sidebar({ collapsed, onCollapsedChange, onNavigate }) {
   const { user, can } = useContext(AuthContext);
   const location = useLocation();
   const [openGroup, setOpenGroup] = useState("");
-  const modules = useMemo(() => filterByPermission(navigationModules, can), [can]);
+
+  const modules = useMemo(
+    () => filterByPermission(navigationModules, can),
+    [can],
+  );
+
   const logo = mediaUrl(user?.tenant?.logo);
 
   useEffect(() => {
-    const activeGroup = modules.find((item) => item.children?.length && isItemActive(item, location.pathname));
+    const activeGroup = modules.find(
+      (item) => item.children?.length && isItemActive(item, location.pathname),
+    );
+
     if (activeGroup) setOpenGroup(activeGroup.label);
   }, [location.pathname, modules]);
 
   return (
-    <aside className={`flex h-full flex-col bg-slate-950 text-white transition-all duration-300 ${collapsed ? "w-20" : "w-72"}`}>
-      <div className="flex h-16 items-center gap-3 border-b border-slate-800 px-4">
-        {logo ? <img src={logo} alt={user?.tenant?.name || "School logo"} className="h-9 w-9 rounded-md bg-white object-contain p-1" /> : <div className="h-9 w-9 rounded-md bg-cyan-600" />}
-        {!collapsed ? (
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{user?.tenant?.name || "School ERP"}</div>
-            <div className="truncate text-xs text-slate-400">{user?.role_details?.name || user?.role_slug || "Admin"}</div>
-          </div>
-        ) : null}
+    <aside
+      className={`
+        flex h-full flex-col
+        border-r border-slate-200
+        bg-white
+        text-slate-600
+        transition-all duration-300 ease-in-out
+        ${collapsed ? "w-16" : "w-60"}
+      `}
+    >
+      {/* Branding Header */}
+      <div className="workspace-sidebar-brand border-b border-slate-100">
+        {!collapsed && (
+          <>
+            {logo ? (
+              <img
+                src={logo}
+                alt={user?.tenant?.name || "School logo"}
+                className="workspace-brand-icon rounded-lg border border-slate-200 bg-white object-contain p-1"
+              />
+            ) : (
+              <BrandLogo variant="symbol" width={36} decorative />
+            )}
+
+            <div className="min-w-0 flex-1">
+              <div className="workspace-brand-title truncate font-semibold tracking-[-0.2px] text-slate-900">
+                {user?.tenant?.name || BRAND.name}
+              </div>
+
+              <div className="workspace-brand-subtitle truncate font-medium text-slate-400">
+                {user?.role_details?.name || user?.role_slug || "Admin"}
+              </div>
+            </div>
+          </>
+        )}
+
         <button
-          className="ml-auto hidden rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:block"
+          type="button"
           onClick={() => onCollapsedChange(!collapsed)}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className={`
+            workspace-sidebar-toggle hidden shrink-0 items-center justify-center
+            text-slate-400
+            transition-all duration-200
+            hover:bg-slate-100 hover:text-slate-800
+            lg:flex
+            ${collapsed ? "mx-auto" : "ml-auto"}
+          `}
         >
-          {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          {collapsed ? (
+            <PanelLeftOpen className="h-[17px] w-[17px]" />
+          ) : (
+            <PanelLeftClose className="h-[17px] w-[17px]" />
+          )}
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      {/* Navigation */}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-4">
         {modules.map((item) =>
           item.children?.length ? (
             <SidebarGroup
@@ -47,14 +97,31 @@ export default function Sidebar({ collapsed, onCollapsedChange, onNavigate }) {
               item={item}
               collapsed={collapsed}
               open={openGroup === item.label}
-              onToggle={() => setOpenGroup((current) => (current === item.label ? "" : item.label))}
+              onToggle={() =>
+                setOpenGroup((current) =>
+                  current === item.label ? "" : item.label,
+                )
+              }
               onNavigate={onNavigate}
             />
           ) : (
-            <SidebarItem key={item.label} item={item} collapsed={collapsed} active={isItemActive(item, location.pathname)} onClick={onNavigate} />
+            <SidebarItem
+              key={item.label}
+              item={item}
+              collapsed={collapsed}
+              active={isItemActive(item, location.pathname)}
+              onClick={onNavigate}
+            />
           ),
         )}
       </nav>
+
+      {/* Footer */}
+      <div className="shrink-0 border-t border-slate-100 px-3 py-3">
+        <div className="flex justify-center py-1">
+          <BrandLogo variant={collapsed ? "symbol" : "horizontal"} width={collapsed ? 32 : 152} />
+        </div>
+      </div>
     </aside>
   );
 }

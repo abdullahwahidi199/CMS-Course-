@@ -14,7 +14,7 @@ CALENDAR_MODULES = [
     "students",
     "attendance",
     "teachers",
-    "classes",
+    "batches",
     "exams",
     "assessments",
     "fees",
@@ -250,12 +250,15 @@ def normalize_calendar_settings(settings):
         settings = {}
     settings = settings or {}
     normalized = {**DEFAULT_CALENDAR_SETTINGS, **settings}
+    batches_calendar = settings.get("batches_calendar")
+    normalized["batches_calendar"] = batches_calendar if batches_calendar is not None else settings.get("classes_calendar", CALENDAR_INHERIT)
     if normalized.get("default_calendar") not in [CALENDAR_SHAMSI, CALENDAR_GREGORIAN]:
         normalized["default_calendar"] = CALENDAR_SHAMSI
     for module in CALENDAR_MODULES:
         key = f"{module}_calendar"
         if normalized.get(key) not in [CALENDAR_INHERIT, CALENDAR_SHAMSI, CALENDAR_GREGORIAN]:
             normalized[key] = CALENDAR_INHERIT
+    normalized["classes_calendar"] = normalized["batches_calendar"]
     return normalized
 
 
@@ -268,6 +271,7 @@ def tenant_calendar_settings(tenant):
 
 def get_module_calendar(tenant=None, module=None):
     settings = tenant_calendar_settings(tenant)
+    module = "batches" if module == "classes" else module
     module_key = f"{module}_calendar" if module else ""
     selected = settings.get(module_key, CALENDAR_INHERIT)
     if selected == CALENDAR_INHERIT:
