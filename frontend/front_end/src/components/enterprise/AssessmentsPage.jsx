@@ -1,4 +1,4 @@
-import ToastMessage from "../shared/ToastMessage.jsx";
+import ValidatedForm from "../shared/ValidatedForm";
 import { useToastState } from "../../hooks/useToast.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileDown, FileUp, Plus, Save, Send, SlidersHorizontal, X } from "lucide-react";
@@ -310,7 +310,7 @@ export default function AssessmentsPage() {
         }
       />
 
-      {formError ? <ToastMessage message={formError} type="error" /> : null}
+
 
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard title="Published Exams" value={stats.published} accent="border-emerald-500" />
@@ -319,11 +319,11 @@ export default function AssessmentsPage() {
         <StatCard title="Average Score" value={`${stats.average.toFixed(1)}%`} accent="border-violet-500" />
       </div>
 
-      {formOpen && <form id="assessment-form" ref={formRef} aria-labelledby="assessment-form-title" className="rounded-md bg-white p-4 shadow-sm" onSubmit={saveAssessment}>
+      {formOpen && <ValidatedForm id="assessment-form" ref={formRef} aria-labelledby="assessment-form-title" className="rounded-md bg-white p-4 shadow-sm" error={formError} onSubmit={saveAssessment}>
         <h2 id="assessment-form-title" className="mb-4 text-sm font-semibold text-gray-900">{editingId ? "Edit assessment" : "Create assessment"}</h2>
         <div className="grid gap-4 md:grid-cols-4">
           <Field label="Batch">
-            <select className={inputClass()} value={form.batch} onChange={(event) => {
+            <select className={inputClass()} required value={form.batch} onChange={(event) => {
               const batch = classes.results.find((item) => Number(item.id) === Number(event.target.value));
               setForm((current) => ({ ...current, batch: event.target.value, course: batch?.course || "" }));
             }}>
@@ -332,13 +332,13 @@ export default function AssessmentsPage() {
             </select>
           </Field>
           <Field label="Teacher">
-            <select className={inputClass()} value={form.teacher} onChange={(event) => setValue("teacher", event.target.value)}>
+            <select className={inputClass()} required value={form.teacher} onChange={(event) => setValue("teacher", event.target.value)}>
               <option value="">Select teacher</option>
               {teachers.results.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.full_name}</option>)}
             </select>
           </Field>
           <Field label="Title">
-            <input className={inputClass()} value={form.title} onChange={(event) => setValue("title", event.target.value)} />
+            <input className={inputClass()} required value={form.title} onChange={(event) => setValue("title", event.target.value)} />
           </Field>
           <Field label="Type">
             <select className={inputClass()} value={form.assessment_type} onChange={(event) => setValue("assessment_type", event.target.value)}>
@@ -349,10 +349,10 @@ export default function AssessmentsPage() {
             <CalendarDatePicker module="assessments" className={inputClass()} value={form.assessment_date} onChange={(value) => setValue("assessment_date", value)} />
           </Field>
           <Field label="Maximum Marks">
-            <input type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setValue("maximum_marks", event.target.value)} />
+            <input type="number" min="1" className={inputClass()} required value={form.maximum_marks} onChange={(event) => setValue("maximum_marks", event.target.value)} />
           </Field>
           <Field label="Passing Marks">
-            <input type="number" min="0" className={inputClass()} value={form.passing_marks} onChange={(event) => setValue("passing_marks", event.target.value)} />
+            <input type="number" min="0" className={inputClass()} max={form.maximum_marks || undefined} value={form.passing_marks} onChange={(event) => setValue("passing_marks", event.target.value)} />
           </Field>
           <Field label="Status">
             <select className={inputClass()} value={form.status} onChange={(event) => setValue("status", event.target.value)}>
@@ -370,7 +370,7 @@ export default function AssessmentsPage() {
           <button type="button" className="rounded-md border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700" onClick={resetForm} disabled={saving}>Reset</button>
           <button type="button" className="rounded-md px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100" disabled={saving} onClick={() => { resetForm(); setFormOpen(false); }}>Cancel</button>
         </div>
-      </form>}
+      </ValidatedForm>}
 
       <section className="rounded-md bg-white p-4 shadow-sm">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

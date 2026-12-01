@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import { Loader2, Plus } from "lucide-react";
 import { useState } from "react";
 import instance from "../../api/axiosInstance";
@@ -64,8 +65,7 @@ export default function CreateTenantModal({ onClose, onSuccess }) {
 
   return (
     <Modal title="Create Tenant" description="Add a school and its first admin account." onClose={onClose} footer={footer}>
-      {error ? <div className="mb-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{error}</div> : null}
-      <form id="create-tenant-form" onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+      <ValidatedForm error={error} id="create-tenant-form" onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Tenant Name">
           <input name="name" className={inputClass} onChange={handleChange} value={form.name} required />
         </Field>
@@ -93,9 +93,9 @@ export default function CreateTenantModal({ onClose, onSuccess }) {
           <input name="username" className={inputClass} onChange={handleChange} value={form.username} required />
         </Field>
         <Field label="Admin Password">
-          <input type="password" name="password" className={inputClass} onChange={handleChange} value={form.password} required />
+          <input type="password" name="password" className={inputClass} onChange={handleChange} minLength={6} value={form.password} required />
         </Field>
-      </form>
+      </ValidatedForm>
     </Modal>
   );
 }

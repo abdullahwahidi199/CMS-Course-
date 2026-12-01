@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import { KeyRound, Loader2, LogOut, Save, User } from "lucide-react";
 import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -93,7 +94,7 @@ export default function ProfileModal({ onClose, onNotify }) {
               <p className="text-xs text-slate-500 dark:text-slate-400">Username and contact details</p>
             </div>
           </div>
-          <form onSubmit={saveProfile} className="space-y-3">
+          <ValidatedForm onSubmit={saveProfile} className="space-y-3">
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
               Username
               <input className={inputClass} value={profile.username} onChange={(event) => setProfile({ ...profile, username: event.target.value })} required />
@@ -120,7 +121,7 @@ export default function ProfileModal({ onClose, onNotify }) {
               {savingProfile ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               Save Profile
             </button>
-          </form>
+          </ValidatedForm>
         </section>
 
         <section className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
@@ -133,18 +134,18 @@ export default function ProfileModal({ onClose, onNotify }) {
               <p className="text-xs text-slate-500 dark:text-slate-400">Change password or end session</p>
             </div>
           </div>
-          <form onSubmit={changePassword} className="space-y-3">
+          <ValidatedForm onSubmit={changePassword} className="space-y-3">
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
               Current Password
               <input type="password" className={inputClass} value={passwords.current_password} onChange={(event) => setPasswords({ ...passwords, current_password: event.target.value })} required />
             </label>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
               New Password
-              <input type="password" className={inputClass} value={passwords.new_password} onChange={(event) => setPasswords({ ...passwords, new_password: event.target.value })} required />
+              <input type="password" className={inputClass} minLength={6} value={passwords.new_password} onChange={(event) => setPasswords({ ...passwords, new_password: event.target.value })} required />
             </label>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
               Confirm Password
-              <input type="password" className={inputClass} value={passwords.confirm_password} onChange={(event) => setPasswords({ ...passwords, confirm_password: event.target.value })} required />
+              <input type="password" className={inputClass} data-validation-error={passwords.confirm_password && passwords.confirm_password !== passwords.new_password ? "Passwords must match." : ""} value={passwords.confirm_password} onChange={(event) => setPasswords({ ...passwords, confirm_password: event.target.value })} required />
             </label>
             <button type="submit" disabled={savingPassword} className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
               {savingPassword ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
@@ -154,7 +155,7 @@ export default function ProfileModal({ onClose, onNotify }) {
               <LogOut size={16} />
               Logout
             </button>
-          </form>
+          </ValidatedForm>
         </section>
       </div>
       {error ? <div className="mt-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{error}</div> : null}

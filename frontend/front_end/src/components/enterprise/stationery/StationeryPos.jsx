@@ -1,3 +1,4 @@
+import ValidatedForm from "../../shared/ValidatedForm";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Backpack, Barcode, BookOpen, Check, CheckCircle2, ChevronDown, FileText, Highlighter, LoaderCircle, Minus, Package, PenLine, Pencil, Plus, Printer, RefreshCw, Search, Shirt, ShoppingBag, ShoppingCart, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { calculateSaleTotals, formatPosAmount as amount, validateSale } from "./posUtils";
@@ -103,7 +104,7 @@ export default function StationeryPos({ state, actions }) {
 
   return <div className="stationery-pos">
     <div className="pos-page-heading"><div><h1>Point of sale</h1><p>Find a product, build your sale, and complete checkout.</p></div><div className="pos-heading-actions">{lastSale && <button type="button" className="pos-button pos-button-quiet" onClick={() => setShowReceipt(true)}><Printer size={14} />Last receipt</button>}<button type="button" className="pos-cart-shortcut" onClick={reviewCart}><ShoppingBag size={15} /><span>{units} {units === 1 ? "item" : "items"}</span><strong>{currency} {amount(Math.max(0, totals.total))}</strong></button></div></div>
-    <form ref={formRef} onSubmit={submit} className="pos-main" onKeyDown={(event) => {
+    <ValidatedForm ref={formRef} onSubmit={submit} className="pos-main" onKeyDown={(event) => {
       if (event.key === "Enter" && event.ctrlKey) { event.preventDefault(); if (!saving) formRef.current?.requestSubmit(); }
       else if (event.key === "Enter" && event.target.tagName !== "BUTTON") event.preventDefault();
     }}>
@@ -149,7 +150,7 @@ export default function StationeryPos({ state, actions }) {
           <p className="pos-checkout-hint">{saving ? "Please wait for the sale confirmation." : "A receipt is created when the sale is completed."}<kbd>Ctrl ?</kbd></p>
         </div>
       </aside>
-    </form>
+    </ValidatedForm>
     <p className="pos-feedback" role="status" aria-live="polite">{feedback || "Ready for your next sale."}</p>
   </div>;
 }

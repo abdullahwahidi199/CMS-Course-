@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import ToastMessage from "../shared/ToastMessage";
 import { useToastState } from "../../hooks/useToast";
 import CreateFormSection from "../shared/CreateFormSection";
@@ -156,7 +157,7 @@ export default function ClassDetails() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1.4fr_0.9fr]">
-        <CreateFormSection label="Enter marks" open={marksOpen} onOpenChange={setMarksOpen} busy={saving}><form onSubmit={saveMarks} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <CreateFormSection label="Enter marks" open={marksOpen} onOpenChange={setMarksOpen} busy={saving}><ValidatedForm onSubmit={saveMarks} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h3 className="font-semibold text-slate-950">Marks Entry</h3>
@@ -206,23 +207,23 @@ export default function ClassDetails() {
           <button disabled={saving} className="mt-4 inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
             <Save size={16} /> Save Marks
           </button>
-        </form></CreateFormSection>
+        </ValidatedForm></CreateFormSection>
 
         <section className="space-y-5">
-          <CreateFormSection label={"New assignment"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form onSubmit={createAssignment} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <CreateFormSection label={"New assignment"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><ValidatedForm onSubmit={createAssignment} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 className="mb-3 font-semibold text-slate-950">Create Assignment</h3>
             <div className="space-y-3">
-              <input required className={inputClass()} placeholder="Title" value={assignmentForm.title} onChange={(event) => setAssignmentForm({ ...assignmentForm, title: event.target.value })} />
-              <textarea required className={inputClass()} rows={3} placeholder="Description" value={assignmentForm.discription} onChange={(event) => setAssignmentForm({ ...assignmentForm, discription: event.target.value })} />
+              <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Title</span><input required className={inputClass()} placeholder="Title" value={assignmentForm.title} onChange={(event) => setAssignmentForm({ ...assignmentForm, title: event.target.value })} /></label>
+              <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Description</span><textarea required className={inputClass()} rows={3} placeholder="Description" value={assignmentForm.discription} onChange={(event) => setAssignmentForm({ ...assignmentForm, discription: event.target.value })} /></label>
               <div className="grid gap-2 sm:grid-cols-2">
-                <input required type="date" className={inputClass()} value={assignmentForm.due_date} onChange={(event) => setAssignmentForm({ ...assignmentForm, due_date: event.target.value })} />
-                <input required type="number" min="1" className={inputClass()} value={assignmentForm.total_marks} onChange={(event) => setAssignmentForm({ ...assignmentForm, total_marks: event.target.value })} />
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Due date</span><input required type="date" className={inputClass()} value={assignmentForm.due_date} onChange={(event) => setAssignmentForm({ ...assignmentForm, due_date: event.target.value })} /></label>
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Total marks</span><input required type="number" min="1" className={inputClass()} value={assignmentForm.total_marks} onChange={(event) => setAssignmentForm({ ...assignmentForm, total_marks: event.target.value })} /></label>
               </div>
               <button disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
                 <ClipboardPlus size={16} /> Create
               </button>
             </div>
-          </form></CreateFormSection>
+          </ValidatedForm></CreateFormSection>
 
           <DataTable
             title="Assignments"

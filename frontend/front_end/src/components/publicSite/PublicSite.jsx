@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import ThemeSwitcher from "../../theme/ThemeSwitcher";
 import BrandLogo from "../shared/BrandLogo";
 import { useEffect, useMemo, useState } from "react";
@@ -765,7 +766,7 @@ function CommentSection({ comments = [], tenantSlug, postSlug }) {
         </div>
       </div>
 
-      <form
+      <ValidatedForm
         className="rounded-[2rem] border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
         onSubmit={submit}
       >
@@ -853,7 +854,7 @@ function CommentSection({ comments = [], tenantSlug, postSlug }) {
 
           {submitting ? "Submitting..." : "Submit comment"}
         </button>
-      </form>
+      </ValidatedForm>
     </section>
   );
 }
@@ -1288,7 +1289,7 @@ function ContactForm({ tenantSlug, source = "contact", compact = false, initialS
   };
 
   return (
-    <form
+    <ValidatedForm
       className={
         compact
           ? "space-y-4"
@@ -1418,7 +1419,7 @@ function ContactForm({ tenantSlug, source = "contact", compact = false, initialS
 
         {submitting ? "Sending..." : "Send message"}
       </button>
-    </form>
+    </ValidatedForm>
   );
 }
 

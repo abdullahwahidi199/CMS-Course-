@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import { useToastState } from "../hooks/useToast.js";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Building2, CalendarClock, ChevronDown, Clock3, LoaderCircle, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
@@ -130,12 +131,12 @@ export default function Rooms() {
   return <div className="academic-workspace">
     <PageHeader title="Rooms" />
     {(canCreate || (editing && canUpdate)) && <CreateFormSection label={editing ? "Edit room" : "Add room"} open={formOpen} busy={Boolean(busy)} onOpenChange={(open) => { if (!open) closeForm(); else { setFormOpen(true); setMessage(""); } }} className="academic-create-section">
-      <form className="academic-room-form" onSubmit={saveRoom}>
+      <ValidatedForm error={formError} className="academic-room-form" onSubmit={saveRoom}>
         <div className="academic-form-heading"><span className="academic-heading-icon"><Building2 size={18} /></span><div><h2>{editing ? "Rename room" : "Add a room"}</h2><p>Use a short, recognizable name for this teaching space.</p></div></div>
         <label className="academic-field">Room name<input ref={nameInput} name="name" maxLength={100} required autoComplete="off" value={name} disabled={Boolean(busy)} placeholder="e.g. Room A or Computer Lab" onChange={(event) => setName(event.target.value)} /></label>
-        {formError && <p className="academic-message is-error" role="alert">{formError}</p>}
+
         <div className="academic-form-actions"><button type="button" className="academic-button" disabled={Boolean(busy)} onClick={closeForm}>Cancel</button><button type="submit" className="academic-button is-primary" disabled={Boolean(busy)}>{busy === "save" && <LoaderCircle size={14} className="academic-spin" />}{editing ? "Save changes" : "Add room"}</button></div>
-      </form>
+      </ValidatedForm>
     </CreateFormSection>}
 
     <section className="academic-surface" aria-labelledby={headingId}>

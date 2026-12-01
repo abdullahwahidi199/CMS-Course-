@@ -79,7 +79,8 @@ def create_enrollment(*, tenant, student, batch, course=None, enrollment_date=No
 @transaction.atomic
 def transition_enrollment(enrollment, *, status, user=None, completed_date=None):
     lock_billing_tenant(enrollment.tenant_id)
-    enrollment = Enrollment.objects.select_for_update().select_related("student__user", "batch__course", "course", "tenant").get(pk=enrollment.pk)
+    # Keep the row lock on the enrollment, not its nullable joined relations.
+    enrollment = Enrollment.objects.select_for_update(of=("self",)).select_related("student__user", "batch__course", "course", "tenant").get(pk=enrollment.pk)
     validate_enrollment(tenant=enrollment.tenant, student=enrollment.student, batch=enrollment.batch, course=enrollment.course, status=status, instance=enrollment)
     effective_date = completed_date or enrollment.completed_date or timezone.localdate()
     if status not in OPEN_ENROLLMENT_STATUSES and effective_date < enrollment.enrollment_date:
@@ -103,7 +104,8 @@ def transition_enrollment(enrollment, *, status, user=None, completed_date=None)
 @transaction.atomic
 def transfer_enrollment(enrollment, *, new_batch, user=None, remarks=""):
     lock_billing_tenant(enrollment.tenant_id)
-    enrollment = Enrollment.objects.select_for_update().select_related("student__user", "batch", "tenant").get(pk=enrollment.pk)
+    # Keep the row lock on the enrollment, not its nullable joined relations.
+    enrollment = Enrollment.objects.select_for_update(of=("self",)).select_related("student__user", "batch", "tenant").get(pk=enrollment.pk)
     if enrollment.status != Enrollment.Status.ACTIVE or enrollment.is_archived:
         raise ValidationError("Only an active enrollment can be transferred.")
     if isinstance(new_batch, int):

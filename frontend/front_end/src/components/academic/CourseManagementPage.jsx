@@ -1,4 +1,4 @@
-import ToastMessage from "../shared/ToastMessage.jsx";
+import ValidatedForm from "../shared/ValidatedForm";
 import { useToastState } from "../../hooks/useToast.js";
 import { useEffect, useMemo, useState } from "react";
 import { Archive, BookOpen, Eye, Pencil, Plus, RefreshCcw, RotateCcw, Save, XCircle } from "lucide-react";
@@ -54,22 +54,22 @@ function CourseModal({ course, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-      <form onSubmit={submit} className="w-full max-w-2xl rounded-md bg-white p-5 shadow-xl">
+      <ValidatedForm error={error} onSubmit={submit} className="w-full max-w-2xl rounded-md bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">{course?.id ? "Edit Course" : "Create Course"}</h2>
           <button type="button" onClick={onClose} className="text-gray-500">
             <XCircle size={20} />
           </button>
         </div>
-        {error ? <ToastMessage message={error} type="error" /> : null}
+
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Course Name</span>
-            <input required className={inputClass()} value={form.name || ""} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            <input required className={inputClass()} maxLength={150} value={form.name || ""} onChange={(event) => setForm({ ...form, name: event.target.value })} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Code</span>
-            <input className={inputClass()} value={form.code || ""} onChange={(event) => setForm({ ...form, code: event.target.value })} />
+            <input className={inputClass()} maxLength={40} value={form.code || ""} onChange={(event) => setForm({ ...form, code: event.target.value })} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Duration Weeks</span>
@@ -94,7 +94,7 @@ function CourseModal({ course, onClose, onSaved }) {
             <Save size={16} /> {saving ? "Saving..." : "Save Course"}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }

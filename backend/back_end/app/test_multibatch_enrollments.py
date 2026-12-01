@@ -2,10 +2,13 @@ from datetime import date
 from decimal import Decimal
 from importlib import import_module
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.backends.postgresql.base import DatabaseWrapper as PostgreSQLDatabaseWrapper
+from django.db.models.query import QuerySet
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -16,7 +19,7 @@ from .models import (
     Students, Submission, Teachers, Tenant, User,
 )
 from .rbac import seed_permissions_and_roles
-from .services.enrollment_service import create_enrollment, transition_enrollment
+from .services.enrollment_service import create_enrollment, transfer_enrollment, transition_enrollment
 from .services.promotion_service import promote_student
 
 
@@ -135,6 +138,87 @@ class MultipleBatchEnrollmentTests(TestCase):
         self.assertEqual(source_future.status, "cancelled")
         self.assertNotEqual(second_future.status, "cancelled")
         self.assertEqual(result.data["promotion"]["old_enrollment"], self.enrollment.pk)
+
+    def with_postgres_enrollment_lock_checks(self, operation):
+        # Compile the real service queries for PostgreSQL, even when the test DB is SQLite.
+        # No PostgreSQL connection is opened or student data changed outside the test DB.
+        postgres = PostgreSQLDatabaseWrapper({"NAME": "promotion_lock_compilation"})
+        statements = []
+        fetch_all = QuerySet._fetch_all
+
+        def capture_enrollment_locks(queryset):
+            if queryset.model is Enrollment and queryset.query.select_for_update and queryset.query.select_related:
+                sql, _ = queryset.query.get_compiler(connection=postgres).as_sql()
+                statements.append(sql)
+            return fetch_all(queryset)
+
+        with patch.object(postgres, "get_autocommit", return_value=False), patch.object(QuerySet, "_fetch_all", capture_enrollment_locks):
+            result = operation()
+
+        self.assertTrue(statements, "Expected the service to lock enrollment rows.")
+        for sql in statements:
+            self.assertRegex(sql, r'FOR UPDATE OF "app_enrollment"\s*$', "Related nullable rows must not be locked.")
+        return result
+
+    def test_promotion_locks_allow_a_batch_without_a_course(self):
+        self.first.course = None
+        self.first.save(update_fields=["course"])
+        new_enrollment, _ = self.with_postgres_enrollment_lock_checks(
+            lambda: promote_student(self.student, self.target, user=self.admin, source_enrollment=self.enrollment, promotion_date=date(2026, 7, 1))
+        )
+        self.enrollment.refresh_from_db()
+        self.assertEqual(self.enrollment.status, Enrollment.Status.TRANSFERRED)
+        self.assertEqual(new_enrollment.course, self.english)
+        self.assertEqual(new_enrollment.batch, self.target)
+
+    def test_transfer_locks_allow_nullable_related_rows(self):
+        other = self.add_second()
+        new_enrollment = self.with_postgres_enrollment_lock_checks(
+            lambda: transfer_enrollment(self.enrollment, new_batch=self.target, user=self.admin)
+        )
+        other.refresh_from_db()
+        self.assertEqual(new_enrollment.batch, self.target)
+        self.assertEqual(other.status, Enrollment.Status.ACTIVE)
+
+    def test_cross_course_promotion_keeps_other_enrollment_and_billing(self):
+        other = self.add_second()
+        self.target.course = self.science
+        self.target.save(update_fields=["course"])
+        original_invoice = Invoice.objects.get(enrollment=self.enrollment)
+        generate_monthly_invoices(tenant=self.tenant, month=12, year=2026, user=self.admin)
+        source_future = Invoice.objects.get(enrollment=self.enrollment, billing_month=12)
+        other_future = Invoice.objects.get(enrollment=other, billing_month=12)
+
+        result = self.with_postgres_enrollment_lock_checks(
+            lambda: self.client.post("/api/promotions/", {
+                "student": self.student.pk,
+                "source_enrollment": self.enrollment.pk,
+                "new_batch": self.target.pk,
+                "promotion_date": "2026-07-01",
+            }, format="json")
+        )
+        self.assertEqual(result.status_code, 201, result.data)
+        self.enrollment.refresh_from_db()
+        other.refresh_from_db()
+        original_invoice.refresh_from_db()
+        source_future.refresh_from_db()
+        other_future.refresh_from_db()
+        new_enrollment = Enrollment.objects.get(pk=result.data["new_enrollment"]["id"])
+        self.assertEqual(self.enrollment.status, Enrollment.Status.TRANSFERRED)
+        self.assertEqual(self.enrollment.course, self.english)
+        self.assertEqual(new_enrollment.course, self.science)
+        self.assertEqual(new_enrollment.batch, self.target)
+        self.assertEqual(new_enrollment.status, Enrollment.Status.ACTIVE)
+        self.assertEqual(other.status, Enrollment.Status.ACTIVE)
+        self.assertEqual(other.billing_profile.billing_status, EnrollmentBillingProfile.Status.ACTIVE)
+        self.assertEqual(source_future.status, Invoice.Status.CANCELLED)
+        self.assertNotEqual(original_invoice.status, Invoice.Status.CANCELLED)
+        self.assertNotEqual(other_future.status, Invoice.Status.CANCELLED)
+        self.assertEqual(other_future.balance, Decimal("200"))
+        self.assertEqual(Invoice.objects.get(enrollment=new_enrollment).balance, Decimal("200"))
+        promotion = PromotionHistory.objects.get(pk=result.data["promotion"]["id"])
+        self.assertEqual(promotion.old_enrollment, self.enrollment)
+        self.assertEqual(promotion.new_enrollment, new_enrollment)
 
     def test_promotion_to_another_enrolled_batch_is_rejected_without_changes(self):
         second = self.add_second()

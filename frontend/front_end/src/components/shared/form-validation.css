@@ -1,0 +1,63 @@
+.validated-form .form-validation-feedback {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+.form-validation-feedback:empty {
+  display: none;
+}
+
+.form-validation-errors {
+  margin-top: 0.75rem;
+  color: #b91c1c;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.form-validation-errors ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+
+.form-validation-errors li + li {
+  margin-top: 0.25rem;
+}
+
+.form-validation-errors button {
+  color: inherit;
+  text-align: start;
+}
+
+.validated-form :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: #dc2626;
+  outline-color: #dc2626;
+}
+
+.validated-form label:has([required]:not(:disabled)) > span:first-child::after,
+.validated-form label:has(+ :is(input, select, textarea)[required]:not(:disabled))::after,
+.validated-form label:has(+ div [required]:not(:disabled))::after,
+.validated-form [data-required-label]::after {
+  content: " *";
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.validated-form label:has([required]:not(:disabled)):not(:has(> span:first-child))::before {
+  content: "* ";
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.dark .form-validation-errors,
+[data-theme="dark"] .form-validation-errors {
+  color: #fca5a5;
+}
+
+.dark .validated-form label::before,
+.dark .validated-form label::after,
+.dark .validated-form label > span:first-child::after {
+  color: #f87171;
+}

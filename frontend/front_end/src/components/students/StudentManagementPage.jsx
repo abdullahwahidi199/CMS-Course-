@@ -1,4 +1,4 @@
-import ToastMessage from "../shared/ToastMessage.jsx";
+import ValidatedForm from "../shared/ValidatedForm";
 import { useToast, useToastState } from "../../hooks/useToast.js";
 import StudentDetailsDrawer from "./StudentDetailsDrawer";
 import BatchEnrollmentModal from "./BatchEnrollmentModal";
@@ -109,7 +109,7 @@ function EditStudentModal({ student, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-      <form
+      <ValidatedForm error={error}
         onSubmit={submit}
         className="w-full max-w-2xl rounded-md bg-white p-5 shadow-xl"
       >
@@ -119,14 +119,12 @@ function EditStudentModal({ student, onClose, onSaved }) {
             <XCircle size={20} />
           </button>
         </div>
-        {error ? (
-          <ToastMessage message={error} type="error" />
-        ) : null}
+
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="First Name">
             <input
               className={inputClass()}
-              value={form.first_name}
+              required maxLength={150} value={form.first_name}
               onChange={(event) =>
                 setForm({ ...form, first_name: event.target.value })
               }
@@ -135,7 +133,7 @@ function EditStudentModal({ student, onClose, onSaved }) {
           <Field label="Last Name">
             <input
               className={inputClass()}
-              value={form.last_name}
+              required maxLength={150} value={form.last_name}
               onChange={(event) =>
                 setForm({ ...form, last_name: event.target.value })
               }
@@ -145,7 +143,7 @@ function EditStudentModal({ student, onClose, onSaved }) {
             <input
               className={inputClass()}
               type="email"
-              value={form.email}
+              maxLength={254} value={form.email}
               onChange={(event) =>
                 setForm({ ...form, email: event.target.value })
               }
@@ -154,7 +152,7 @@ function EditStudentModal({ student, onClose, onSaved }) {
           <Field label="Phone">
             <input
               className={inputClass()}
-              value={form.phone}
+              maxLength={20} value={form.phone}
               onChange={(event) =>
                 setForm({ ...form, phone: event.target.value })
               }
@@ -205,7 +203,7 @@ function EditStudentModal({ student, onClose, onSaved }) {
             <Save size={16} /> Save
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }
@@ -234,12 +232,12 @@ function PromoteStudentModal({
 
   const submit = (event) => {
     event.preventDefault();
-    onPromote(form);
+    return onPromote(form);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-      <form
+      <ValidatedForm error={error}
         onSubmit={submit}
         className="w-full max-w-2xl rounded-md bg-white p-5 shadow-xl"
       >
@@ -261,9 +259,7 @@ function PromoteStudentModal({
           </button>
         </div>
 
-        {error ? (
-          <ToastMessage message={error} type="error" />
-        ) : null}
+
 
         <div className="grid gap-4 md:grid-cols-2">
           {selectedStudents.map((student) => <Field key={student.id} label={`Current batch - ${student.name}`}>
@@ -331,7 +327,7 @@ function PromoteStudentModal({
             {promoting ? "Promoting..." : "Promote"}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }
@@ -448,7 +444,7 @@ export default function StudentManagementPage() {
       setPromotionError(
         failed
           .map(({ reason, student }) => {
-            return `${student.name}: ${formatApiError(reason, "Could not promote student.")}`;
+            return `${student.name}: ${formatApiError(reason, "Could not promote student. Please try again.")}`;
           })
           .join(" "),
       );

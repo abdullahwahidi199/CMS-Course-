@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import { useState } from "react";
 import BrandLogo from "./shared/BrandLogo";
 import { Link, useLocation } from "react-router-dom";
@@ -35,13 +36,13 @@ export default function ResetPasswordPage() {
       <h1 id="reset-password-title" className="text-xl font-semibold text-slate-900">Reset password</h1>
       {complete ? <p role="status" className="mt-4 text-sm text-emerald-700">Password updated. Sign in with your new password.</p>
         : !validLink ? <p role="alert" className="mt-4 text-sm text-red-700">This reset link is incomplete. Request a new link from your administrator.</p>
-        : <form onSubmit={submit} className="mt-5 space-y-4">
+        : <ValidatedForm error={error} onSubmit={submit} className="mt-5 space-y-4">
           <p className="text-sm text-slate-500">Choose a new password for your account.</p>
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+
           <label className="block text-sm font-medium">New password<input required minLength={6} type="password" autoComplete="new-password" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
-          <label className="block text-sm font-medium">Confirm password<input required minLength={6} type="password" autoComplete="new-password" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy} /></label>
+          <label className="block text-sm font-medium">Confirm password<input required minLength={6} type="password" autoComplete="new-password" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" data-validation-error={confirmation && confirmation !== password ? "Passwords must match." : ""} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy} /></label>
           <button disabled={busy} className="w-full rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Updating..." : "Reset password"}</button>
-        </form>}
+        </ValidatedForm>}
       <Link to="/" className="mt-5 inline-block text-sm font-medium text-cyan-700">Back to sign in</Link>
     </section>
   </main>;

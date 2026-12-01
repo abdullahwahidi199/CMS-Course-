@@ -1,3 +1,4 @@
+import ValidatedForm from "../../shared/ValidatedForm";
 import CreateFormSection from "../../shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -96,19 +97,19 @@ export default function TeacherAssignmentsPage() {
 
           <div className="space-y-5">
             <CreateFormSection label={"New assignment"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><Panel title="Create Assignment" description="Attach an optional file for students.">
-              <form onSubmit={createAssignment} className="grid gap-3">
-                <input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
-                <textarea required className={inputClass()} rows={4} placeholder="Instructions / description" value={form.discription} onChange={(event) => setForm({ ...form, discription: event.target.value })} />
+              <ValidatedForm onSubmit={createAssignment} className="grid gap-3">
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Title</span><input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Description</span><textarea required className={inputClass()} rows={4} placeholder="Instructions / description" value={form.discription} onChange={(event) => setForm({ ...form, discription: event.target.value })} /></label>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <select required className={inputClass()} value={form.class_assigned} onChange={(event) => setForm({ ...form, class_assigned: event.target.value })}>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Batch</span><select required className={inputClass()} value={form.class_assigned} onChange={(event) => setForm({ ...form, class_assigned: event.target.value })}>
                     {classes.map((item) => <option key={item.id} value={item.id}>{formatBatchLabel(item)}</option>)}
-                  </select>
-                  <input required type="date" className={inputClass()} value={form.due_date} onChange={(event) => setForm({ ...form, due_date: event.target.value })} />
-                  <input required type="number" min="1" className={inputClass()} value={form.total_marks} onChange={(event) => setForm({ ...form, total_marks: event.target.value })} />
+                  </select></label>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Due date</span><input required type="date" className={inputClass()} value={form.due_date} onChange={(event) => setForm({ ...form, due_date: event.target.value })} /></label>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Total marks</span><input required type="number" min="1" className={inputClass()} value={form.total_marks} onChange={(event) => setForm({ ...form, total_marks: event.target.value })} /></label>
                   <input type="file" className={inputClass()} onChange={(event) => setForm({ ...form, attachment: event.target.files?.[0] || null })} />
                 </div>
                 <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Assignment</button>
-              </form>
+              </ValidatedForm>
             </Panel></CreateFormSection>
 
             <Panel title="Assignments" description="Search and open submissions.">

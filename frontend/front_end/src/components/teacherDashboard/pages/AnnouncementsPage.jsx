@@ -1,3 +1,4 @@
+import ValidatedForm from "../../shared/ValidatedForm";
 import CreateFormSection from "../../shared/CreateFormSection";
 import { useMemo, useState } from "react";
 import { CalendarDays, Megaphone, Plus } from "lucide-react";
@@ -59,13 +60,13 @@ export default function TeacherAnnouncementsPage() {
 
           <div className="space-y-5">
             <CreateFormSection label={"New announcement"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><Panel title="Create Announcement">
-              <form onSubmit={createAnnouncement} className="grid gap-3">
-                <input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
-                <textarea required className={inputClass()} rows={4} placeholder="Announcement body" value={form.discription} onChange={(event) => setForm({ ...form, discription: event.target.value })} />
-                <input required type="date" className={inputClass()} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} />
+              <ValidatedForm onSubmit={createAnnouncement} className="grid gap-3">
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Title</span><input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Description</span><textarea required className={inputClass()} rows={4} placeholder="Announcement body" value={form.discription} onChange={(event) => setForm({ ...form, discription: event.target.value })} /></label>
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Date</span><input required type="date" className={inputClass()} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} /></label>
                 <input type="file" className={inputClass()} accept="image/*" onChange={(event) => setForm({ ...form, image: event.target.files?.[0] || null })} />
                 <button className={buttonClass()} disabled={saving}><Plus size={16} /> Publish Announcement</button>
-              </form>
+              </ValidatedForm>
             </Panel></CreateFormSection>
 
             <Panel title="Announcement Feed" description="Search current and past updates.">

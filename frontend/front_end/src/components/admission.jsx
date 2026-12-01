@@ -1,4 +1,4 @@
-import ToastMessage from "./shared/ToastMessage.jsx";
+import ValidatedForm from "./shared/ValidatedForm";
 import { useToastState } from "../hooks/useToast.js";
 import CreateFormSection from "./shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
@@ -44,10 +44,10 @@ function inputClass() {
   return "w-full rounded-md border border-gray-200 px-3 py-2 text-sm outline-none focus:border-cyan-600";
 }
 
-function Field({ label, children }) {
+function Field({ label, children, required = false }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-gray-700">{label}</span>
+      <span data-required-label={required || undefined} className="mb-1 block font-medium text-gray-700">{label}</span>
       {children}
     </label>
   );
@@ -103,16 +103,18 @@ export default function Admission() {
     [batches, form.course],
   );
 
-  const validateStep = () => {
-    if (step === 0 && (!form.first_name.trim() || !form.last_name.trim()))
+  const validateStep = (currentStep = step) => {
+    if (currentStep === 0 && (!form.first_name.trim() || !form.last_name.trim()))
       return "First name and last name are required.";
     if (
-      step === 1 &&
+      currentStep === 1 &&
       form.create_user &&
       (!form.username.trim() || !form.password)
     )
       return "Username and password are required.";
-    if (step === 2 && !form.batches.length)
+    if (currentStep === 1 && form.create_user && form.password.length < 6)
+      return "Password must have at least 6 characters.";
+    if (currentStep === 2 && !form.batches.length)
       return "Select at least one batch.";
     return "";
   };
@@ -129,7 +131,9 @@ export default function Admission() {
 
   const submitAdmission = async (event) => {
     event.preventDefault();
-    const validation = validateStep();
+    const invalidStep = [0, 1, 2].find((index) => validateStep(index));
+    const validation = invalidStep === undefined ? "" : validateStep(invalidStep);
+    if (invalidStep !== undefined) setStep(invalidStep);
     if (validation) {
       setError(validation);
       return;
@@ -221,13 +225,11 @@ export default function Admission() {
       />
 
 
-      {error ? (
-        <ToastMessage message={error} type="error" />
-      ) : null}
 
-      <CreateFormSection label={"New admission"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form
+
+      <CreateFormSection label={"New admission"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><ValidatedForm
         className="rounded-md bg-white p-4 shadow-sm"
-        onSubmit={submitAdmission}
+        error={error} onSubmit={(event) => { if (step < steps.length - 1) { event.preventDefault(); nextStep(); } else return submitAdmission(event); }}
       >
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {steps.map((label, index) => (
@@ -235,7 +237,8 @@ export default function Admission() {
               key={label}
               type="button"
               className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium ${index === step ? "bg-cyan-700 text-white" : "bg-gray-100 text-gray-700"}`}
-              onClick={() => setStep(index)}
+              disabled={index > step || saving}
+              onClick={() => { setError(""); setStep(index); }}
             >
               {index < step ? <Check size={15} /> : <GraduationCap size={15} />}
               {label}
@@ -248,7 +251,7 @@ export default function Admission() {
             <Field label="First Name">
               <input
                 className={inputClass()}
-                value={form.first_name}
+                maxLength={150} value={form.first_name}
                 onChange={(e) =>
                   setForm({ ...form, first_name: e.target.value })
                 }
@@ -258,7 +261,7 @@ export default function Admission() {
             <Field label="Last Name">
               <input
                 className={inputClass()}
-                value={form.last_name}
+                maxLength={150} value={form.last_name}
                 onChange={(e) =>
                   setForm({ ...form, last_name: e.target.value })
                 }
@@ -276,7 +279,7 @@ export default function Admission() {
             <Field label="Phone">
               <input
                 className={inputClass()}
-                value={form.phone}
+                maxLength={20} value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />
             </Field>
@@ -325,7 +328,7 @@ export default function Admission() {
                 <Field label="Username">
                   <input
                     className={inputClass()}
-                    value={form.username}
+                    maxLength={150} value={form.username}
                     onChange={(e) =>
                       setForm({ ...form, username: e.target.value })
                     }
@@ -372,7 +375,7 @@ export default function Admission() {
                 ))}
               </select>
             </Field>
-            <Field label={`Batches (${form.batches.length} selected)`}>
+            <Field required label={`Batches (${form.batches.length} selected)`}>
               <div className="max-h-60 space-y-2 overflow-y-auto rounded-md border border-gray-200 p-3">
                 {filteredBatches.map((batch) => <label key={batch.id} className="flex cursor-pointer items-center gap-2 text-sm">
                   <input type="checkbox" checked={form.batches.includes(String(batch.id))} onChange={(event) => setForm((current) => ({ ...current, batches: event.target.checked ? [...current.batches, String(batch.id)] : current.batches.filter((value) => value !== String(batch.id)) }))} />
@@ -421,9 +424,8 @@ export default function Admission() {
           ) : null}
           {step < steps.length - 1 ? (
             <button
-              type="button"
+              type="submit"
               className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white"
-              onClick={nextStep}
             >
               <UserPlus size={16} /> Continue
             </button>
@@ -441,12 +443,13 @@ export default function Admission() {
             onClick={() => {
               setForm(emptyAdmission);
               setStep(0);
+              setError("");
             }}
           >
             <RotateCcw size={16} /> Reset
           </button>
         </div>
-      </form></CreateFormSection>
+      </ValidatedForm></CreateFormSection>
 
       <DataTable
         title="Student Identities"

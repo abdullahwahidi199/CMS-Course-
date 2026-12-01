@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import { useEffect, useState } from "react";
 import PieChartComponent from "./pieChartForStudents";
 import PieChartComponent2 from "./pieChartForTeachers";
@@ -376,7 +377,7 @@ function Classes() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-300 bg-opacity-50 ">
           <div className="bg-white p-6 rounded-lg w-full max-w-xl shadow-lg">
             <h2 className="text-xl font-semibold mb-4">Add New Class</h2>
-            <form
+            <ValidatedForm
               onSubmit={add_class}
               className="space-y-6 mt-6 bg-white p-6 rounded-2xl shadow-lg max-w-2xl mx-auto border border-gray-200"
             >
@@ -499,7 +500,7 @@ function Classes() {
                   Cancel
                 </button>
               </div>
-            </form>
+            </ValidatedForm>
           </div>
         </div>
       )}

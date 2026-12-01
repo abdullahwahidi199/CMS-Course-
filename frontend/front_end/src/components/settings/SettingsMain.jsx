@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import ToastMessage from "../shared/ToastMessage.jsx";
 import ThemePreferences from "../../theme/ThemePreferences";
 import { useContext, useEffect, useMemo, useState } from "react";
@@ -242,11 +243,6 @@ export default function SettingsMain() {
       });
       await hydrate();
       setMessage("Institution settings saved.");
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          (err.response?.data ? JSON.stringify(err.response.data) : "Could not save institution settings."),
-      );
     } finally {
       setLoading((current) => ({ ...current, tenant: false }));
     }
@@ -276,8 +272,6 @@ export default function SettingsMain() {
       });
       await hydrate();
       setMessage("Account profile saved.");
-    } catch (err) {
-      setError(err.response?.data ? JSON.stringify(err.response.data) : "Could not save account profile.");
     } finally {
       setLoading((current) => ({ ...current, account: false }));
     }
@@ -299,8 +293,6 @@ export default function SettingsMain() {
       });
       setPasswordForm(emptyPassword);
       setMessage("Password changed.");
-    } catch (err) {
-      setError(err.response?.data ? JSON.stringify(err.response.data) : "Could not change password.");
     } finally {
       setLoading((current) => ({ ...current, password: false }));
     }
@@ -319,7 +311,7 @@ export default function SettingsMain() {
           <Building2 size={18} className="text-cyan-700" />
           <h3 className="font-semibold text-gray-900">Institution Profile</h3>
         </div>
-        <form className="grid gap-4 lg:grid-cols-[160px_1fr]" onSubmit={saveTenant}>
+        <ValidatedForm className="grid gap-4 lg:grid-cols-[160px_1fr]" onSubmit={saveTenant}>
           <div className="space-y-3">
             <div className="flex h-32 w-32 items-center justify-center rounded-md border border-gray-200 bg-gray-50">
               {logoPreview ? (
@@ -360,7 +352,7 @@ export default function SettingsMain() {
               </button>
             </div>
           </div>
-        </form>
+        </ValidatedForm>
       </section>
 
       <section className="rounded-md bg-white p-4 shadow-sm">
@@ -465,7 +457,7 @@ export default function SettingsMain() {
             <User size={18} className="text-cyan-700" />
             <h3 className="font-semibold text-gray-900">My Account</h3>
           </div>
-          <form className="grid gap-4" onSubmit={saveAccount}>
+          <ValidatedForm className="grid gap-4" onSubmit={saveAccount}>
             <div className="flex items-center gap-4">
               <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gray-200 bg-gray-50 overflow-hidden">
                 {avatarPreview ? <img src={avatarPreview} alt={user?.username || "Avatar"} className="h-full w-full object-cover" /> : <User size={24} className="text-gray-400" />}
@@ -496,7 +488,7 @@ export default function SettingsMain() {
                 {loading.account ? "Saving..." : "Save Account"}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         </section>
 
         <section className="rounded-md bg-white p-4 shadow-sm">
@@ -504,15 +496,15 @@ export default function SettingsMain() {
             <KeyRound size={18} className="text-cyan-700" />
             <h3 className="font-semibold text-gray-900">Password</h3>
           </div>
-          <form className="grid gap-4" onSubmit={changePassword}>
+          <ValidatedForm className="grid gap-4" onSubmit={changePassword}>
             <Field label="Current Password">
-              <input className={fieldClass()} type="password" value={passwordForm.current_password} onChange={(event) => setPasswordForm({ ...passwordForm, current_password: event.target.value })} />
+              <input className={fieldClass()} type="password" required value={passwordForm.current_password} onChange={(event) => setPasswordForm({ ...passwordForm, current_password: event.target.value })} />
             </Field>
             <Field label="New Password">
-              <input className={fieldClass()} type="password" value={passwordForm.new_password} onChange={(event) => setPasswordForm({ ...passwordForm, new_password: event.target.value })} />
+              <input className={fieldClass()} type="password" required minLength={6} value={passwordForm.new_password} onChange={(event) => setPasswordForm({ ...passwordForm, new_password: event.target.value })} />
             </Field>
             <Field label="Confirm New Password">
-              <input className={fieldClass()} type="password" value={passwordForm.confirm_password} onChange={(event) => setPasswordForm({ ...passwordForm, confirm_password: event.target.value })} />
+              <input className={fieldClass()} type="password" required data-validation-error={passwordForm.confirm_password && passwordForm.confirm_password !== passwordForm.new_password ? "Passwords must match." : ""} value={passwordForm.confirm_password} onChange={(event) => setPasswordForm({ ...passwordForm, confirm_password: event.target.value })} />
             </Field>
             <div className="flex justify-end">
               <button className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={loading.password}>
@@ -520,7 +512,7 @@ export default function SettingsMain() {
                 {loading.password ? "Changing..." : "Change Password"}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         </section>
       </div>
 

@@ -1,3 +1,4 @@
+import ValidatedForm from "../../shared/ValidatedForm";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Award, BarChart3, ClipboardCheck, Plus, Save, Send, X } from "lucide-react";
 import instance from "../../../api/axiosInstance";
@@ -190,13 +191,13 @@ export default function TeacherAssessmentsPage() {
 
           <div className={formOpen ? "grid gap-5 xl:grid-cols-[0.85fr_1.15fr]" : "grid gap-5"}>
             {formOpen && <Panel title="Create Assessment" description="Use Final Exam type for exam management.">
-              <form id="teacher-assessment-form" ref={formRef} onSubmit={createAssessment} className="grid gap-3">
-                <input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+              <ValidatedForm id="teacher-assessment-form" ref={formRef} onSubmit={createAssessment} className="grid gap-3">
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Title</span><input required className={inputClass()} placeholder="Title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
                 <textarea className={inputClass()} rows={3} placeholder="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <select required className={inputClass()} value={form.batch} onChange={(event) => setForm({ ...form, batch: event.target.value })}>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Batch</span><select required className={inputClass()} value={form.batch} onChange={(event) => setForm({ ...form, batch: event.target.value })}>
                     {classes.map((item) => <option key={item.id} value={item.id}>{formatBatchLabel(item)}</option>)}
-                  </select>
+                  </select></label>
                   <select className={inputClass()} value={form.assessment_type} onChange={(event) => setForm({ ...form, assessment_type: event.target.value })}>
                     {assessmentTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
@@ -205,14 +206,14 @@ export default function TeacherAssessmentsPage() {
                     <option value="draft">Draft</option>
                     <option value="scheduled">Scheduled</option>
                   </select>
-                  <input type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setForm({ ...form, maximum_marks: event.target.value })} placeholder="Maximum marks" />
-                  <input type="number" min="0" className={inputClass()} value={form.passing_marks} onChange={(event) => setForm({ ...form, passing_marks: event.target.value })} placeholder="Passing marks" />
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Maximum marks</span><input required type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setForm({ ...form, maximum_marks: event.target.value })} placeholder="Maximum marks" /></label>
+                  <input type="number" min="0" className={inputClass()} max={form.maximum_marks || undefined} value={form.passing_marks} onChange={(event) => setForm({ ...form, passing_marks: event.target.value })} placeholder="Passing marks" />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Assessment</button>
                   <button type="button" className={buttonClass("secondary")} disabled={saving} onClick={() => { setForm({ ...emptyAssessment, batch: form.batch }); setFormOpen(false); }}>Cancel</button>
                 </div>
-              </form>
+              </ValidatedForm>
             </Panel>}
 
             <Panel title="Assessment List" description="Search, grade, and publish results.">

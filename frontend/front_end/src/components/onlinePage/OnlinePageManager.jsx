@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import ToastMessage from "../shared/ToastMessage.jsx";
 import CreateFormSection from "../shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
@@ -382,8 +383,8 @@ function SettingsManager() {
   if (!form) return <StatusMessage error={error || "Settings unavailable."} />;
 
   return (
-    <form className="space-y-6" onSubmit={save}>
-      <StatusMessage message={message} error={error} />
+    <ValidatedForm error={error} className="space-y-6" onSubmit={save}>
+      <StatusMessage message={message} />
       <div className="rounded-md bg-white p-4 shadow-sm">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -407,7 +408,7 @@ function SettingsManager() {
         <p className="mb-4 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">Your website includes starter descriptions and enrollment guidance. Edit the text below to make it your own. Contact details use your center’s profile when left blank.</p>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Center Name">
-            <input className={inputClass()} value={form.center_name || ""} onChange={(event) => update("center_name", event.target.value)} />
+            <input className={inputClass()} required value={form.center_name || ""} onChange={(event) => update("center_name", event.target.value)} />
           </Field>
           <Field label="Tagline">
             <input className={inputClass()} value={form.tagline || ""} onChange={(event) => update("tagline", event.target.value)} />
@@ -556,7 +557,7 @@ function SettingsManager() {
           </div>
         </div>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 
@@ -636,8 +637,8 @@ function ContentManager({ config, resource }) {
 
   return (
     <div className="space-y-6">
-      <StatusMessage message={message} error={error || resource.error} />
-      <CreateFormSection label={"New " + config.title.toLowerCase()} open={createOpen} onOpenChange={setCreateOpen}><form className="rounded-md bg-white p-4 shadow-sm" onSubmit={save}>
+      <StatusMessage message={message} error={createOpen ? resource.error : error || resource.error} />
+      <CreateFormSection label={"New " + config.title.toLowerCase()} open={createOpen} onOpenChange={setCreateOpen}><ValidatedForm error={error} className="rounded-md bg-white p-4 shadow-sm" onSubmit={save}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-950">{editingId ? `Edit ${config.title}` : `Create ${config.title}`}</h2>
           <button type="button" className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700" onClick={reset}>
@@ -649,7 +650,7 @@ function ContentManager({ config, resource }) {
           {config.fields.map((field) => (
             <Field key={field.key} label={field.label} wide={field.type === "textarea" || field.type === "file"}>
               {field.type === "textarea" ? (
-                <textarea className={inputClass()} rows="4" value={form[field.key] || ""} onChange={(event) => update(field.key, event.target.value)} />
+                <textarea required={field.required} className={inputClass()} rows="4" value={form[field.key] || ""} onChange={(event) => update(field.key, event.target.value)} />
               ) : field.type === "file" ? (
                 <>
                   <input className={inputClass()} type="file" accept="image/*" onChange={(event) => update(field.key, event.target.files?.[0] || null)} />
@@ -664,6 +665,7 @@ function ContentManager({ config, resource }) {
                 <input
                   className={inputClass()}
                   type={field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "datetime" ? "datetime-local" : "text"}
+                  required={field.required}
                   value={form[field.key] ?? ""}
                   onChange={(event) => update(field.key, event.target.value)}
                 />
@@ -680,7 +682,7 @@ function ContentManager({ config, resource }) {
             Reset
           </button>
         </div>
-      </form></CreateFormSection>
+      </ValidatedForm></CreateFormSection>
 
       <section className="rounded-md bg-white p-4 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold text-slate-950">{config.title} List</h2>

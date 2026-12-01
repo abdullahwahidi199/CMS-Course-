@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import ToastMessage from "../shared/ToastMessage";
 import { useToastState } from "../../hooks/useToast.js";
 import CreateFormSection from "../shared/CreateFormSection";
@@ -102,14 +103,14 @@ export default function AttendanceWorkspace({ teacher = false }) {
 
     {canCreate && <CreateFormSection className={`att-create-section ${createOpen ? "is-open" : ""}`} label="Take attendance" open={createOpen} onOpenChange={setCreateOpen}><section className="att-launcher">
       <div className="att-section-intro"><span className="att-intro-icon"><ClipboardCheck size={21} /></span><div><h2>Take attendance</h2><p>Choose a class and date to open its register.</p></div></div>
-      <form onSubmit={openRegister}>
+      <ValidatedForm onSubmit={openRegister}>
         <div className="att-launch-fields">
           <label className="att-field att-class-field"><span>Class / batch</span><span className="att-select-control"><select required value={form.batch} disabled={loading} onChange={(event) => setField("batch", event.target.value)}><option value="">Select a class</option>{options.batches.map((batch) => <option key={batch.id} value={batch.id}>{formatBatchLabel(batch)}</option>)}</select><ChevronDown size={15} aria-hidden="true" /></span></label>
           <div className="att-field"><label htmlFor="attendance-date">Session date</label><CalendarDatePicker id="attendance-date" module="attendance" value={form.date} onChange={(value) => setField("date", value)} required /></div>
           <button type="submit" className="att-button att-button-primary att-open-button" disabled={loading || !form.batch || !form.date}><span>Open register</span></button>
         </div>
         <details className="att-session-details"><summary>Session details <span>Optional</span></summary><div className="att-detail-fields">{!teacher && <label className="att-field"><span>Teacher</span><span className="att-select-control"><select value={form.teacher} onChange={(event) => setField("teacher", event.target.value)}><option value="">Not specified</option>{options.teachers.map((row) => <option key={row.id} value={row.id}>{row.full_name}</option>)}</select><ChevronDown size={15} aria-hidden="true" /></span></label>}<label className="att-field"><span>Session topic</span><input maxLength={200} value={form.session_topic} onChange={(event) => setField("session_topic", event.target.value)} placeholder="e.g. Unit 4 - Conversation" /></label></div></details>
-      </form>
+      </ValidatedForm>
       {!loading && !options.batches.length && <p className="att-muted">No active classes are available. {teacher ? "Ask your administrator to assign a class." : "Add an active class to take attendance."}</p>}
     </section></CreateFormSection>}
 

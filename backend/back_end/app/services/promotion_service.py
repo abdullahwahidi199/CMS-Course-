@@ -22,7 +22,8 @@ def promote_student(student, new_batch, user=None, remarks="", promotion_date=No
     if new_batch.tenant_id != student.tenant_id:
         raise ValidationError("New batch must belong to the same tenant as the student.")
     lock_billing_tenant(student.tenant_id)
-    active_enrollments = Enrollment.objects.select_for_update().filter(active_enrollment_q(), student=student, tenant=student.tenant).select_related("batch", "course")
+    # Related nullable rows must not be locked by PostgreSQL.
+    active_enrollments = Enrollment.objects.select_for_update(of=("self",)).filter(active_enrollment_q(), student=student, tenant=student.tenant).select_related("batch", "course")
     if source_enrollment is not None:
         source_id = getattr(source_enrollment, "pk", source_enrollment)
         old_enrollment = active_enrollments.filter(pk=source_id).first()

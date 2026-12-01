@@ -1,3 +1,4 @@
+import ValidatedForm from "../../shared/ValidatedForm";
 import CreateFormSection from "../../shared/CreateFormSection";
 import { useEffect, useMemo, useState } from "react";
 import { GraduationCap, Plus, Printer, Send } from "lucide-react";
@@ -134,19 +135,19 @@ export default function TeacherExamsPage() {
 
           <div className="space-y-5">
             <CreateFormSection label={"New final exam"} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><Panel title="Create Final Exam">
-              <form onSubmit={createExam} className="grid gap-3">
-                <input required className={inputClass()} placeholder="Exam title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+              <ValidatedForm onSubmit={createExam} className="grid gap-3">
+                <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Title</span><input required className={inputClass()} placeholder="Exam title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
                 <textarea className={inputClass()} rows={3} placeholder="Exam description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <select required className={inputClass()} value={form.batch} onChange={(event) => setForm({ ...form, batch: event.target.value })}>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Batch</span><select required className={inputClass()} value={form.batch} onChange={(event) => setForm({ ...form, batch: event.target.value })}>
                     {classes.map((item) => <option key={item.id} value={item.id}>{formatBatchLabel(item)}</option>)}
-                  </select>
-                  <input required type="date" className={inputClass()} value={form.assessment_date} onChange={(event) => setForm({ ...form, assessment_date: event.target.value })} />
-                  <input required type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setForm({ ...form, maximum_marks: event.target.value })} />
-                  <input required type="number" min="0" className={inputClass()} value={form.passing_marks} onChange={(event) => setForm({ ...form, passing_marks: event.target.value })} />
+                  </select></label>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Assessment date</span><input required type="date" className={inputClass()} value={form.assessment_date} onChange={(event) => setForm({ ...form, assessment_date: event.target.value })} /></label>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Maximum marks</span><input required type="number" min="1" className={inputClass()} value={form.maximum_marks} onChange={(event) => setForm({ ...form, maximum_marks: event.target.value })} /></label>
+                  <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Passing marks</span><input required type="number" min="0" className={inputClass()} max={form.maximum_marks || undefined} value={form.passing_marks} onChange={(event) => setForm({ ...form, passing_marks: event.target.value })} /></label>
                 </div>
                 <button className={buttonClass()} disabled={saving}><Plus size={16} /> Create Final Exam</button>
-              </form>
+              </ValidatedForm>
             </Panel></CreateFormSection>
 
             <Panel title="Final Exam List">

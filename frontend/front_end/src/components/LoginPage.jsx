@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import ThemeSwitcher from "../theme/ThemeSwitcher";
 import BrandLogo from "./shared/BrandLogo";
 import { useEffect, useState, useContext } from "react";
@@ -121,7 +122,7 @@ export default function LoginPage() {
 
         <section className="flex items-center justify-center px-5 py-10 sm:px-8">
           <div className="w-full max-w-md">
-            <form onSubmit={handleLogin} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <ValidatedForm error={error} onSubmit={handleLogin} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
               <div className="mb-8">
                 <BrandLogo variant="primary" width={208} className="mx-auto mb-6" fetchPriority="high" />
                 <h2 className="text-2xl font-semibold text-slate-950">Sign in to your account</h2>
@@ -130,11 +131,7 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              {error ? (
-                <div className="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                  {error}
-                </div>
-              ) : null}
+
 
               <div className="space-y-5">
                 <label className="block text-sm">
@@ -198,7 +195,7 @@ export default function LoginPage() {
                 {submitting ? "Signing in..." : "Sign in"}
                 {!submitting ? <ArrowRight size={18} /> : null}
               </button>
-            </form>
+            </ValidatedForm>
 
             <p className="mt-6 text-center text-xs text-slate-500">
               Protected access for administrators, teachers, and students.

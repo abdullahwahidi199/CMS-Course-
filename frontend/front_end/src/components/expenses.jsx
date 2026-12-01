@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import ToastMessage from "./shared/ToastMessage.jsx";
 import { useToastState } from "../hooks/useToast.js";
 import CreateFormSection from "./shared/CreateFormSection";
@@ -90,7 +91,7 @@ function ExpenseModal({ expense, categories, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-      <form
+      <ValidatedForm error={error}
         onSubmit={submit}
         className="w-full max-w-4xl rounded-md bg-white p-5 shadow-xl"
       >
@@ -102,9 +103,7 @@ function ExpenseModal({ expense, categories, onClose, onSaved }) {
             <XCircle size={20} />
           </button>
         </div>
-        {error ? (
-          <ToastMessage message={error} type="error" />
-        ) : null}
+
         <div className="grid gap-4 md:grid-cols-4">
           <Field label="Title">
             <input
@@ -210,7 +209,7 @@ function ExpenseModal({ expense, categories, onClose, onSaved }) {
             <Save size={16} /> Save Expense
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }
@@ -222,7 +221,7 @@ function SimpleCreate({ title, fields, onSubmit }) {
     Object.fromEntries(fields.map((field) => [field.key, field.default || ""])),
   );
   return (
-    <CreateFormSection label={title} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form
+    <CreateFormSection label={title} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><ValidatedForm
       className="grid gap-3 rounded-md bg-white p-4 shadow-sm md:grid-cols-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -251,6 +250,9 @@ function SimpleCreate({ title, fields, onSubmit }) {
               setForm({ ...form, [field.key]: event.target.value })
             }
             required={field.required}
+            min={field.min}
+            step={field.step}
+            data-validation-error={field.key === "end_date" && form.start_date && form.end_date && form.end_date < form.start_date ? "End date must be on or after the start date." : ""}
           />
         </Field>
       ))}
@@ -259,7 +261,7 @@ function SimpleCreate({ title, fields, onSubmit }) {
           <Plus size={16} /> Add
         </button>
       </div>
-    </form></CreateFormSection>
+    </ValidatedForm></CreateFormSection>
   );
 }
 
@@ -395,10 +397,9 @@ export default function Expenses() {
       />
 
 
-      {error ? (
-        <ToastMessage message={error} type="error" />
-      ) : null}
 
+
+      {error && <ToastMessage message={error} type="error" />}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Today's Expenses"
@@ -563,6 +564,8 @@ export default function Expenses() {
                 key: "allocated_amount",
                 label: "Allocated Amount",
                 type: "number",
+                min: "0",
+                step: "0.01",
                 required: true,
               },
               { key: "department", label: "Department" },
@@ -619,6 +622,8 @@ export default function Expenses() {
                 key: "amount",
                 label: "Amount",
                 type: "number",
+                min: "0.01",
+                step: "0.01",
                 required: true,
               },
               {

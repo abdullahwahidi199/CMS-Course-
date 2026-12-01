@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { HiUserGroup, HiUser, HiAcademicCap } from "react-icons/hi";
@@ -173,13 +174,13 @@ function Events() {
           className="bg-white shadow-md rounded-lg p-6"
           style={{ display: formDisplay ? "block" : "none" }}
         >
-          <form onSubmit={handleEventPost} encType="multipart/form-data">
+          <ValidatedForm onSubmit={handleEventPost} encType="multipart/form-data">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block mb-1 font-medium">title</label>
                 <input
                   type="text"
-                  value={title}
+                  required value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -189,7 +190,7 @@ function Events() {
                 <label className="block mb-1 font-medium">Discription</label>
                 <textarea
                   maxLength={500}
-                  value={discription}
+                  required value={discription}
                   onChange={(e) => setDiscription(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -209,7 +210,7 @@ function Events() {
                 <label className="block mb-1 font-medium">Date</label>
                 <input
                   type="date"
-                  value={date}
+                  required value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -231,7 +232,7 @@ function Events() {
                 </button>
               </div>
             </div>
-          </form>
+          </ValidatedForm>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {events.map((event) => (

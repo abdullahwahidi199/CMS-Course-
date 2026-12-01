@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import { useEffect, useState } from "react";
 import { HiPencil } from "react-icons/hi";
 import { Pencil, Trash2, Save, XCircle } from "lucide-react";
@@ -40,20 +41,17 @@ function Staff() {
     formData.append("email", email);
     if (photo) formData.append("photo", photo);
 
-    try {
-      await instance.post("/staff/", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      fetchStaff();
-      setName("");
-      setRole("");
-      setPhoneNum("");
-      setEmail("");
-      setPhoto(null);
-      handleFormdisplay();
-    } catch (error) {
-      console.log(error.response?.data || error.message);
-    }
+
+    await instance.post("/staff/", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    fetchStaff();
+    setName("");
+    setRole("");
+    setPhoneNum("");
+    setEmail("");
+    setPhoto(null);
+    handleFormdisplay();
   };
 
   const updateStaff = async () => {
@@ -106,13 +104,13 @@ function Staff() {
       </div>
       {formDisplay && (
         <div className="bg-white shadow-md rounded-lg p-6">
-          <form onSubmit={addStaff} encType="multipart/form-data">
+          <ValidatedForm onSubmit={addStaff} encType="multipart/form-data">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block mb-1 font-medium">Name</label>
                 <input
                   type="text"
-                  value={name}
+                  required maxLength={100} value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -121,7 +119,7 @@ function Staff() {
               <div>
                 <label className="block mb-1 font-medium">Role</label>
                 <input
-                  value={role}
+                  required maxLength={60} value={role}
                   onChange={(e) => setRole(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -141,7 +139,7 @@ function Staff() {
                 <label className="block mb-1 font-medium">email</label>
                 <input
                   type="email"
-                  value={email}
+                  maxLength={50} value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -150,7 +148,7 @@ function Staff() {
                 <label className="block mb-1 font-medium">phone number</label>
                 <input
                   type="tel"
-                  value={phone_number}
+                  required maxLength={20} value={phone_number}
                   onChange={(e) => setPhoneNum(e.target.value)}
                   className="w-full border border-gray-300 p-2 rounded"
                 />
@@ -174,7 +172,7 @@ function Staff() {
                 </button>
               </div>
             </div>
-          </form>
+          </ValidatedForm>
         </div>
       )}
 

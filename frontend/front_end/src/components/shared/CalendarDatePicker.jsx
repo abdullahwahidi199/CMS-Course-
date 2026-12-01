@@ -158,6 +158,16 @@ export default function CalendarDatePicker({
     if (parsed) onChange?.(parsed);
   };
 
+  const normalizedDraft = normalizeDateInput(draftValue);
+  const parsedDraft = /^\d{4}-\d{1,2}-\d{1,2}$/.test(normalizedDraft) ? parseDate(normalizedDraft, calendar) : null;
+  const dateError = calendar === CALENDAR_TYPES.shamsi && normalizedDraft && !parsedDraft
+    ? "Enter a valid Shamsi date, for example 1405-01-01."
+    : props["data-validation-error"] || "";
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(dateError);
+  }, [dateError]);
+
   const closePicker = () => {
     suppressOpenUntilRef.current = Date.now() + 250;
     setIsOpen(false);
@@ -213,6 +223,7 @@ export default function CalendarDatePicker({
       <input
         {...props}
         ref={inputRef}
+        data-validation-error={dateError}
         dir={locale === "en" ? "ltr" : "rtl"}
         className={`${inputClass(className)} pl-9`}
         placeholder="1405-01-01"
@@ -220,7 +231,6 @@ export default function CalendarDatePicker({
         onFocus={openPicker}
         onChange={(event) => commitShamsiValue(event.target.value)}
         onBlur={() => {
-          setDraftValue(formatDate(value, { calendar, locale }));
           setIsOpen(false);
         }}
         inputMode="numeric"

@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import { useToast, useToastState } from "../../hooks/useToast.js";
 import CreateFormSection from "../shared/CreateFormSection";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -284,10 +285,6 @@ export default function BillingPage() {
       setCreateForm("");
       setMessage(editingPlanId ? "Fee plan updated." : "Fee plan saved.");
       await refreshAll();
-    } catch (error) {
-      notify(error.response?.data?.detail ||
-          JSON.stringify(error.response?.data || {}) ||
-          "Could not save fee plan.", "error");
     } finally {
       setSubmitting(false);
     }
@@ -346,10 +343,6 @@ export default function BillingPage() {
           : "0 new invoices generated. Existing invoices for the same students and period are not duplicated.",
       );
       await refreshAll().catch(() => notify("Invoices were saved. Refresh the page to load the latest balances.", "warning"));
-    } catch (error) {
-      notify(error.response?.data?.detail ||
-          JSON.stringify(error.response?.data || {}) ||
-          "Could not generate invoices.", "error");
     } finally {
       requestInFlight.current = false;
       setSubmitting(false);
@@ -380,10 +373,6 @@ export default function BillingPage() {
       });
       setMessage("Payment recorded and invoice balance updated.");
       await refreshAll().catch(() => notify("Payment was recorded. Refresh the page to load the latest balance.", "warning"));
-    } catch (error) {
-      notify(error.response?.data?.detail ||
-          JSON.stringify(error.response?.data || {}) ||
-          "Could not record payment.", "error");
     } finally {
       requestInFlight.current = false;
       setSubmitting(false);
@@ -658,7 +647,7 @@ export default function BillingPage() {
 
       {activeTab === "Collect Payment" ? (
         <CreateFormSection label={"New payment"} open={paymentFormOpen} onOpenChange={setPaymentFormOpen} busy={submitting}><Panel title="Collect Payment">
-          <form className="grid gap-4 md:grid-cols-2" onSubmit={collectPayment}>
+          <ValidatedForm className="grid gap-4 md:grid-cols-2" onSubmit={collectPayment}>
             <Field label="Batch Filter">
               <Select
                 value={paymentFilters.batch}
@@ -835,13 +824,13 @@ export default function BillingPage() {
                 Record Payment
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         </Panel></CreateFormSection>
       ) : null}
 
       {activeTab === "Generate" ? (
         <CreateFormSection label={"Generate invoices"} open={generationFormOpen} onOpenChange={setGenerationFormOpen} busy={submitting}><Panel title="Generate Monthly Invoices">
-          <form
+          <ValidatedForm
             className="grid gap-4 md:grid-cols-3"
             onSubmit={generateInvoices}
           >
@@ -960,14 +949,14 @@ export default function BillingPage() {
                 Generate Invoices
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         </Panel></CreateFormSection>
       ) : null}
 
       {activeTab === "Fee Plans" ? (
         <div className="space-y-6">
           <CreateFormSection label={"New fee plan"} open={createForm === "plan"} onOpenChange={(open) => setCreateForm(open ? "plan" : "")} busy={submitting}><Panel title={editingPlanId ? "Edit Fee Plan" : "Create Fee Plan"}>
-            <form className="grid gap-4 md:grid-cols-4" onSubmit={submitPlan}>
+            <ValidatedForm className="grid gap-4 md:grid-cols-4" onSubmit={submitPlan}>
               <Field label="Course">
                 <Select
                   required
@@ -1170,7 +1159,7 @@ export default function BillingPage() {
                   </button>
                 ) : null}
               </div>
-            </form>
+            </ValidatedForm>
           </Panel></CreateFormSection>
           <DataTable
             title="Fee Plans"

@@ -1,4 +1,4 @@
-import ToastMessage from "../shared/ToastMessage.jsx";
+import ValidatedForm from "../shared/ValidatedForm";
 import { useToastState } from "../../hooks/useToast.js";
 import { useEffect, useMemo, useState } from "react";
 import { Archive, CalendarClock, CalendarDays, Pencil, Plus, RefreshCcw, RotateCcw, Save, XCircle } from "lucide-react";
@@ -89,19 +89,19 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
-      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md bg-white p-5 shadow-xl">
+      <ValidatedForm error={error} onSubmit={submit} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">{batch?.id ? "Edit Batch" : "Create Batch"}</h2>
           <button type="button" onClick={onClose} className="text-gray-500">
             <XCircle size={20} />
           </button>
         </div>
-        {error ? <ToastMessage message={error} type="error" /> : null}
+
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Batch Name</span>
-            <input required className={inputClass()} value={form.name || ""} onChange={(event) => setValue("name", event.target.value)} />
+            <input required className={inputClass()} maxLength={100} value={form.name || ""} onChange={(event) => setValue("name", event.target.value)} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Course</span>
@@ -114,7 +114,7 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Subjects</span>
-            <input className={inputClass()} value={form.subjects || ""} onChange={(event) => setValue("subjects", event.target.value)} />
+            <input className={inputClass()} required maxLength={200} value={form.subjects || ""} onChange={(event) => setValue("subjects", event.target.value)} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Room</span>
@@ -131,7 +131,7 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">End Date ({calendar.calendar === "shamsi" ? "Shamsi" : "Gregorian"})</span>
-            <CalendarDatePicker required module="batches" locale="en" aria-label="Batch end date" value={form.endDate || ""} onChange={(value) => setValue("endDate", value)} />
+            <CalendarDatePicker required module="batches" locale="en" aria-label="Batch end date" data-validation-error={form.startDate && form.endDate && form.endDate < form.startDate ? "End date must be on or after the start date." : ""} value={form.endDate || ""} onChange={(value) => setValue("endDate", value)} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Start Time</span>
@@ -139,7 +139,7 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">End Time</span>
-            <input type="time" className={inputClass()} value={form.end_time || ""} onChange={(event) => setValue("end_time", event.target.value)} />
+            <input type="time" className={inputClass()} data-validation-error={form.start_time && form.end_time && form.end_time <= form.start_time ? "End time must be after the start time." : ""} value={form.end_time || ""} onChange={(event) => setValue("end_time", event.target.value)} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Capacity</span>
@@ -163,7 +163,7 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
             <Save size={16} /> {saving ? "Saving..." : "Save Batch"}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }

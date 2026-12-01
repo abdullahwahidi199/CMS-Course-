@@ -1,4 +1,4 @@
-import ToastMessage from "../shared/ToastMessage.jsx";
+import ValidatedForm from "../shared/ValidatedForm";
 import { useToastState } from "../../hooks/useToast.js";
 import CreateFormSection from "../shared/CreateFormSection";
 import { useMemo, useState } from "react";
@@ -203,16 +203,14 @@ export default function UserManagementPage() {
         description="Create users, assign roles, control access, and manage account status."
       />
 
-      {error ? (
-        <ToastMessage message={error} type="error" />
-      ) : null}
 
-      <CreateFormSection label={"New user"} open={createOpen} onOpenChange={setCreateOpen}><form className="rounded-md bg-white p-4 shadow-sm" onSubmit={saveUser}>
+
+      <CreateFormSection label={"New user"} open={createOpen} onOpenChange={setCreateOpen}><ValidatedForm className="rounded-md bg-white p-4 shadow-sm" error={error} onSubmit={saveUser}>
         <div className="grid gap-4 md:grid-cols-4">
           <Field label="Username">
             <input
               className={inputClass()}
-              value={form.username}
+              required maxLength={150} name="username" value={form.username}
               onChange={(event) =>
                 setForm({ ...form, username: event.target.value })
               }
@@ -258,7 +256,7 @@ export default function UserManagementPage() {
           <Field label="Role">
             <select
               className={inputClass()}
-              value={form.role || ""}
+              required={!editingId} value={form.role || ""}
               onChange={(event) =>
                 setForm({ ...form, role: event.target.value })
               }
@@ -275,7 +273,7 @@ export default function UserManagementPage() {
             <input
               className={inputClass()}
               type="password"
-              value={form.password || ""}
+              minLength={6} value={form.password || ""}
               onChange={(event) =>
                 setForm({ ...form, password: event.target.value })
               }
@@ -297,7 +295,7 @@ export default function UserManagementPage() {
             Reset
           </button>
         </div>
-      </form></CreateFormSection>
+      </ValidatedForm></CreateFormSection>
 
       <div className="rounded-md bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center gap-2">

@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import ToastMessage from "../shared/ToastMessage.jsx";
 import CreateFormSection from "../shared/CreateFormSection";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -242,7 +243,7 @@ function ItemDrawer({ open, form, editingId, setForm, onClose, onSubmit }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40">
-      <form
+      <ValidatedForm
         className="flex h-full w-full max-w-xl flex-col bg-white shadow-xl"
         onSubmit={onSubmit}
       >
@@ -269,7 +270,7 @@ function ItemDrawer({ open, form, editingId, setForm, onClose, onSubmit }) {
             <Field label="Item Name">
               <input
                 className={inputClass()}
-                value={form.item_name}
+                required value={form.item_name}
                 onChange={(event) =>
                   setForm({ ...form, item_name: event.target.value })
                 }
@@ -377,7 +378,7 @@ function ItemDrawer({ open, form, editingId, setForm, onClose, onSubmit }) {
             Cancel
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }
@@ -600,7 +601,7 @@ function StockForm({ type, title, items, stockMove, setStockMove, onSubmit }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   return (
-    <CreateFormSection label={title} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><form
+    <CreateFormSection label={title} open={createOpen} onOpenChange={setCreateOpen} busy={saving}><ValidatedForm
       className="rounded-md bg-white p-4 shadow-sm"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -614,7 +615,7 @@ function StockForm({ type, title, items, stockMove, setStockMove, onSubmit }) {
         <Field label="Item">
           <select
             className={inputClass()}
-            value={stockMove.item}
+            required value={stockMove.item}
             onChange={(event) =>
               setStockMove({ ...stockMove, item: event.target.value })
             }
@@ -632,7 +633,7 @@ function StockForm({ type, title, items, stockMove, setStockMove, onSubmit }) {
             type="number"
             min="1"
             className={inputClass()}
-            value={stockMove.quantity}
+            required value={stockMove.quantity}
             onChange={(event) =>
               setStockMove({ ...stockMove, quantity: event.target.value })
             }
@@ -662,7 +663,7 @@ function StockForm({ type, title, items, stockMove, setStockMove, onSubmit }) {
       <button className="mt-4 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white">
         Save {title}
       </button>
-    </form></CreateFormSection>
+    </ValidatedForm></CreateFormSection>
   );
 }
 
@@ -1093,29 +1094,20 @@ export default function StationeryPage() {
     event.preventDefault();
     const validation = validateItem();
     if (validation) {
-      notify(validation, "error");
-      return;
+      throw new Error(validation);
     }
-    try {
-      if (editingId) {
-        await apiUpdate(`/v1/stationery-items/${editingId}/`, itemForm);
-        notify("Product updated.");
-      } else {
-        await apiCreate("/v1/stationery-items/", itemForm);
-        notify("Product created.");
-      }
-      setDrawerOpen(false);
-      setItemForm(emptyItem);
-      setEditingId(null);
-      await items.refetch();
-    } catch (err) {
-      notify(
-        err.response?.data
-          ? JSON.stringify(err.response.data)
-          : "Could not save product.",
-        "error",
-      );
+
+    if (editingId) {
+      await apiUpdate(`/v1/stationery-items/${editingId}/`, itemForm);
+      notify("Product updated.");
+    } else {
+      await apiCreate("/v1/stationery-items/", itemForm);
+      notify("Product created.");
     }
+    setDrawerOpen(false);
+    setItemForm(emptyItem);
+    setEditingId(null);
+    await items.refetch();
   };
 
   const requestDeleteItem = (item) => {
@@ -1153,20 +1145,17 @@ export default function StationeryPage() {
       notify("Select an item and enter a positive quantity.", "error");
       return;
     }
-    try {
-      await apiPost(`/v1/stationery-items/${type}/`, {
-        item: stockMove.item,
-        quantity: stockMove.quantity,
-        unit_price: stockMove.unit_price,
-        notes: stockMove.notes,
-      });
-      notify("Stock movement saved.");
-      setStockMove({ item: "", quantity: "1", unit_price: "0", notes: "" });
-      await Promise.all([items.refetch(), transactions.refetch()]);
-      return true;
-    } catch (err) {
-      notify(err.response?.data?.detail || "Could not move stock.", "error");
-    }
+
+    await apiPost(`/v1/stationery-items/${type}/`, {
+      item: stockMove.item,
+      quantity: stockMove.quantity,
+      unit_price: stockMove.unit_price,
+      notes: stockMove.notes,
+    });
+    notify("Stock movement saved.");
+    setStockMove({ item: "", quantity: "1", unit_price: "0", notes: "" });
+    await Promise.all([items.refetch(), transactions.refetch()]);
+    return true;
   };
 
   const addToCart = (item) => {

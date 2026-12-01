@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import { useEffect, useState } from "react";
 import { BookOpen, Plus, X } from "lucide-react";
 import instance from "../../api/axiosInstance";
@@ -72,7 +73,7 @@ export default function BatchEnrollmentModal({ student, batches, onClose, onSave
             <div className="flex gap-2"><button type="button" disabled={saving} onClick={() => changeStatus(enrollment, "complete")} className="rounded border border-gray-200 px-2 py-1 text-xs disabled:opacity-50">Complete</button><button type="button" disabled={saving} onClick={() => changeStatus(enrollment, "drop")} className="rounded border border-gray-200 px-2 py-1 text-xs disabled:opacity-50">Drop</button></div>
           </div>) : <p className="text-sm text-gray-500">No current enrollments.</p>}
         </div>
-        <form onSubmit={submit}><fieldset disabled={saving || !canEnroll}>
+        <ValidatedForm onSubmit={submit}><fieldset disabled={saving || !canEnroll}>
           <legend className="mb-2 text-sm font-semibold">Add to batches</legend>
           <p className="mb-3 text-xs text-gray-500">Select one or more batches. Existing enrollments continue independently.</p>
           {!canEnroll && <p className="mb-3 text-sm text-amber-700">Activate this student before adding a batch.</p>}
@@ -84,7 +85,7 @@ export default function BatchEnrollmentModal({ student, batches, onClose, onSave
             <label className="text-sm"><span className="mb-1 block font-medium">Remarks</span><input className={fieldClass} value={remarks} onChange={(event) => setRemarks(event.target.value)} /></label>
           </div>
           <div className="mt-5 flex justify-end"><button type="submit" disabled={saving || !selected.length || !canEnroll} className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Plus size={16} />{saving ? "Saving..." : `Add ${selected.length || ""} batch${selected.length === 1 ? "" : "es"}`}</button></div>
-        </fieldset></form>
+        </fieldset></ValidatedForm>
       </>}
     </section>
   </div>;

@@ -1,3 +1,4 @@
+import ValidatedForm from "../shared/ValidatedForm";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Download, Save, Trash2 } from "lucide-react";
@@ -140,12 +141,12 @@ export default function Assignment() {
       <ErrorState message={error} />
       <div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
         <Panel title="Assignment Details" description="Update instructions, due date, marks, and attachment.">
-          <form onSubmit={saveAssignment} className="grid gap-3">
-            <input required className={inputClass()} value={editData.title} onChange={(event) => setEditData({ ...editData, title: event.target.value })} />
-            <textarea required className={inputClass()} rows={5} value={editData.discription} onChange={(event) => setEditData({ ...editData, discription: event.target.value })} />
+          <ValidatedForm onSubmit={saveAssignment} className="grid gap-3">
+            <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Title</span><input required className={inputClass()} value={editData.title} onChange={(event) => setEditData({ ...editData, title: event.target.value })} /></label>
+            <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Description</span><textarea required className={inputClass()} rows={5} value={editData.discription} onChange={(event) => setEditData({ ...editData, discription: event.target.value })} /></label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <input required type="date" className={inputClass()} value={editData.due_date} onChange={(event) => setEditData({ ...editData, due_date: event.target.value })} />
-              <input required type="number" min="1" className={inputClass()} value={editData.total_marks} onChange={(event) => setEditData({ ...editData, total_marks: event.target.value })} />
+              <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Due date</span><input required type="date" className={inputClass()} value={editData.due_date} onChange={(event) => setEditData({ ...editData, due_date: event.target.value })} /></label>
+              <label className="block min-w-0 text-sm"><span className="mb-1 block font-medium text-gray-700">Total marks</span><input required type="number" min="1" className={inputClass()} value={editData.total_marks} onChange={(event) => setEditData({ ...editData, total_marks: event.target.value })} /></label>
             </div>
             {assignment?.attachment ? (
               <a className={buttonClass("secondary")} href={mediaUrl(assignment.attachment)} target="_blank" rel="noreferrer"><Download size={16} /> Download Current Attachment</a>
@@ -155,7 +156,7 @@ export default function Assignment() {
               <button className={buttonClass()} disabled={saving}><Save size={16} /> Save Assignment</button>
               <button type="button" className={buttonClass("danger")} onClick={() => setConfirmDelete(true)} disabled={saving}><Trash2 size={16} /> Delete</button>
             </div>
-          </form>
+          </ValidatedForm>
         </Panel>
 
         <Panel title="Student Submissions" description="Grade submissions, leave comments, and download uploaded files.">

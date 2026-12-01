@@ -1,3 +1,4 @@
+import ValidatedForm from "./shared/ValidatedForm";
 import ToastMessage from "./shared/ToastMessage.jsx";
 import { useToastState } from "../hooks/useToast.js";
 import { useEffect, useMemo, useState } from "react";
@@ -58,7 +59,7 @@ function TeacherModal({ mode, form, setForm, onClose, onSubmit, saving, error })
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center">
-      <form onSubmit={onSubmit} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+      <ValidatedForm error={error} onSubmit={onSubmit} className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-gray-950">{isEditing ? "Edit Teacher" : "Create Teacher"}</h2>
@@ -71,14 +72,14 @@ function TeacherModal({ mode, form, setForm, onClose, onSubmit, saving, error })
           </button>
         </div>
 
-        {error ? <ToastMessage message={error} type="error" /> : null}
+
 
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Full name">
-            <input required className={inputClass()} value={form.full_name} onChange={(event) => setValue("full_name", event.target.value)} />
+            <input required className={inputClass()} maxLength={150} value={form.full_name} onChange={(event) => setValue("full_name", event.target.value)} />
           </Field>
           <Field label="Username">
-            <input required className={inputClass()} value={form.username} onChange={(event) => setValue("username", event.target.value)} />
+            <input required className={inputClass()} maxLength={150} value={form.username} onChange={(event) => setValue("username", event.target.value)} />
           </Field>
           <Field label={isEditing ? "New password" : "Password"}>
             <>
@@ -95,16 +96,16 @@ function TeacherModal({ mode, form, setForm, onClose, onSubmit, saving, error })
             </>
           </Field>
           <Field label="Email address">
-            <input required type="email" className={inputClass()} value={form.email_address} onChange={(event) => setValue("email_address", event.target.value)} />
+            <input required type="email" className={inputClass()} maxLength={100} value={form.email_address} onChange={(event) => setValue("email_address", event.target.value)} />
           </Field>
           <Field label="Phone number">
-            <input required className={inputClass()} value={form.phone_number} onChange={(event) => setValue("phone_number", event.target.value)} />
+            <input required className={inputClass()} maxLength={20} value={form.phone_number} onChange={(event) => setValue("phone_number", event.target.value)} />
           </Field>
           <Field label="Subject">
-            <input required className={inputClass()} value={form.subject} onChange={(event) => setValue("subject", event.target.value)} />
+            <input required className={inputClass()} maxLength={50} value={form.subject} onChange={(event) => setValue("subject", event.target.value)} />
           </Field>
           <Field label="Department">
-            <input className={inputClass()} value={form.department || ""} onChange={(event) => setValue("department", event.target.value)} />
+            <input className={inputClass()} maxLength={30} value={form.department || ""} onChange={(event) => setValue("department", event.target.value)} />
           </Field>
           <Field label="Account status">
             <select className={inputClass()} value={String(form.is_active)} onChange={(event) => setValue("is_active", event.target.value === "true")}>
@@ -122,7 +123,7 @@ function TeacherModal({ mode, form, setForm, onClose, onSubmit, saving, error })
             <Save size={16} /> {isEditing ? "Save Changes" : "Create Teacher"}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }
