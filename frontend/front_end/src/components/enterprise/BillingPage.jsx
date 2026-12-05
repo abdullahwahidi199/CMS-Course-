@@ -20,6 +20,10 @@ import { formatBatchLabel } from "../../utils/batchLabel";
 import { toShamsi } from "../../utils/calendar";
 import { formatBillingPeriod } from "../../utils/billingPeriod";
 
+function collectionDateToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kabul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
 function currentBillingPeriod(calendar) {
   const current = new Date();
   const shamsi = toShamsi(current);
@@ -157,6 +161,7 @@ export default function BillingPage() {
     enrollment: "",
   });
   const [paymentForm, setPaymentForm] = useState({
+    payment_date: collectionDateToday(),
     invoice: "",
     amount_paid: "",
     discount_amount: "",
@@ -363,6 +368,7 @@ export default function BillingPage() {
       await apiCreate("/v1/payments/", { ...paymentForm, idempotency_key: paymentAttempt.current.key });
       paymentAttempt.current = null;
       setPaymentForm({
+        payment_date: collectionDateToday(),
         invoice: "",
         amount_paid: "",
         discount_amount: "",
@@ -779,6 +785,10 @@ export default function BillingPage() {
                   })
                 }
               />
+            </Field>
+            <Field label="Actual Collection Date">
+              <CalendarDatePicker module="fees" required value={paymentForm.payment_date} onChange={(value) => setPaymentForm({ ...paymentForm, payment_date: value })} />
+              <span className="block text-xs text-gray-500">Teacher percentage earnings belong to this collection period.</span>
             </Field>
             <Field label="Method">
               <Select

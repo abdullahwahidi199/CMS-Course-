@@ -502,14 +502,17 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
 
     return created_invoices
 @transaction.atomic
-def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes="", idempotency_key=None):
+def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes="", idempotency_key=None, payment_date=None):
     lock_billing_tenant(invoice.tenant_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
     if not received_by or received_by.tenant_id != invoice.tenant_id:
         raise ValueError("Invoice does not belong to your institution.")
     amount = money(amount_paid)
     discount = money(discount_amount)
-    fingerprint = payment_fingerprint(invoice=invoice, amount_paid=amount, discount_amount=discount, payment_method=payment_method, notes=notes, reference_number=reference_number, discount_notes=discount_notes)
+    collection_date = payment_date or timezone.localdate()
+    if collection_date > timezone.localdate():
+        raise ValueError("Payment collection date cannot be in the future.")
+    fingerprint = payment_fingerprint(invoice=invoice, amount_paid=amount, discount_amount=discount, payment_method=payment_method, notes=notes, reference_number=reference_number, discount_notes=discount_notes, payment_date=payment_date)
     if idempotency_key:
         previous = Payment.objects.filter(idempotency_key=idempotency_key).first()
         if previous:
@@ -546,12 +549,15 @@ def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="
     if amount > money(invoice.balance):
         raise ValueError("Payment amount cannot be greater than the invoice balance.")
 
+    billing_profile = getattr(invoice.enrollment, "billing_profile", None) if invoice.enrollment_id else None
+    collection_currency = billing_profile.currency.upper() if billing_profile else ""
     payment = Payment.objects.create(
         tenant=invoice.tenant,
+        currency=collection_currency,
         invoice=invoice,
         student=invoice.student,
         enrollment=invoice.enrollment,
-        payment_date=timezone.localdate(),
+        payment_date=collection_date,
         amount=amount,
         amount_paid=amount,
         payment_method=payment_method,
@@ -563,6 +569,9 @@ def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="
         notes=notes,
         received_by=received_by,
     )
+
+    from .payroll_collections import auto_allocate_collection
+    auto_allocate_collection(payment, received_by)
 
     invoice.paid_amount += amount
     invoice.balance = invoice.final_amount - invoice.paid_amount
@@ -699,8 +708,10 @@ def cancel_future_invoices(enrollment, *, as_of, user=None):
 
 
 
-def payment_fingerprint(*, invoice, amount_paid, payment_method, discount_amount=0, notes="", reference_number="", discount_notes=""):
+def payment_fingerprint(*, invoice, amount_paid, payment_method, discount_amount=0, notes="", reference_number="", discount_notes="", payment_date=None):
     payload = [invoice.pk, str(money(amount_paid)), str(money(discount_amount)), payment_method, notes, reference_number, discount_notes]
+    if payment_date is not None:
+        payload.append(str(payment_date))
     return sha256(json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
 
 

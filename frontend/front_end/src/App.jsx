@@ -50,6 +50,8 @@ import AccessDenied from "./components/AccessDenied";
 import EnterpriseDashboard from "./components/enterprise/EnterpriseDashboard";
 import AssessmentsPage from "./components/enterprise/AssessmentsPage";
 import BillingPage from "./components/enterprise/BillingPage";
+const PayrollPage = lazy(() => import("./components/payroll/PayrollPage"));
+const SalariesReport = lazy(() => import("./components/enterprise/reports/SalariesReport"));
 import StationeryPage from "./components/enterprise/StationeryPage";
 import ReportsPage from "./components/enterprise/ReportsPage";
 import AssessmentReport from "./components/enterprise/reports/AssessmentReport";
@@ -185,6 +187,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="payroll/*" element={<ProtectedRoute permission="payroll.view"><Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading payroll…</div>}><PayrollPage /></Suspense></ProtectedRoute>} />
           <Route
             path="stationery/*"
             element={
@@ -241,6 +244,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="reports/salaries" element={<ProtectedRoute permission="payroll.reports"><Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading salary report…</div>}><SalariesReport /></Suspense></ProtectedRoute>} />
           <Route
             path="reports/teachers"
             element={

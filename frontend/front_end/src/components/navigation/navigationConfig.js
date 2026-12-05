@@ -62,6 +62,7 @@ export const navigationModules = [
     icon: WalletCards,
     children: [
       { label: "Billing", icon: WalletCards, path: pathFor("fees.view", "/admin/dashboard/billing"), permission: "fees.view" },
+      { label: "Salary & Payroll", icon: WalletCards, path: "/admin/dashboard/payroll", permission: "payroll.view" },
       { label: "Expenses", icon: Receipt, path: pathFor("expenses.view", "/admin/dashboard/expenses"), permission: "expenses.view" },
       { label: "Expense History", icon: FileText, path: "/admin/dashboard/expenses/history", permission: "expenses.view" },
       { label: "Receipt", icon: Receipt, path: "/admin/dashboard/reciept", permission: "fees.view" },
@@ -85,6 +86,7 @@ export const navigationModules = [
       { label: "Revenue Report", icon: FileBarChart, path: "/admin/dashboard/reports/revenue", permission: "reports.view" },
       { label: "Students Report", icon: FileBarChart, path: "/admin/dashboard/reports/students", permission: "reports.view" },
       { label: "Teachers Report", icon: FileBarChart, path: "/admin/dashboard/reports/teachers", permission: "reports.view" },
+      { label: "Salaries Report", icon: FileBarChart, path: "/admin/dashboard/reports/salaries", permission: "payroll.reports" },
       { label: "Inventory Report", icon: FileBarChart, path: "/admin/dashboard/reports/inventory", permission: "reports.view" },
       { label: "Stationery Sales Report", icon: FileBarChart, path: "/admin/dashboard/reports/stationery-sales", permission: "reports.view" },
     ],

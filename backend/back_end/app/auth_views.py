@@ -6,12 +6,13 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.utils.text import slugify
 from rest_framework import status, viewsets
-from rest_framework.decorators import action, api_view, parser_classes, permission_classes
+from rest_framework.decorators import action, api_view, authentication_classes, parser_classes, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 
 from .auth_serializers import (
     BulkUserActionSerializer,
@@ -97,14 +98,18 @@ def reset_password(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def logout(request):
+    # Possession of the signed refresh token is sufficient to revoke that session.
+    # Access-token expiry must not rotate credentials while a user is signing out.
     refresh = request.data.get("refresh")
-    if refresh:
+    if isinstance(refresh, str) and refresh:
         try:
-            RefreshToken(refresh).blacklist()
-        except Exception:
-            pass
+            token = RefreshToken(refresh)
+        except TokenError:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        token.blacklist()
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 

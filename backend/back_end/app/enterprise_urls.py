@@ -28,7 +28,22 @@ from .public_admin_views import (
 )
 
 
+from .payroll_views import (
+    SalaryProfileViewSet, SalaryAgreementViewSet, TeacherClassAgreementViewSet,
+    MonthlyPayrollViewSet, SalaryAdvanceViewSet, PayrollAdjustmentViewSet,
+    SalaryPaymentViewSet, PayrollCollectionViewSet, PayrollReportViewSet,
+)
+
 router = DefaultRouter()
+router.register("salary-profiles", SalaryProfileViewSet, basename="v1-salary-profiles")
+router.register("salary-agreements", SalaryAgreementViewSet, basename="v1-salary-agreements")
+router.register("teacher-class-salaries", TeacherClassAgreementViewSet, basename="v1-teacher-class-salaries")
+router.register("payroll", MonthlyPayrollViewSet, basename="v1-payroll")
+router.register("salary-advances", SalaryAdvanceViewSet, basename="v1-salary-advances")
+router.register("payroll-adjustments", PayrollAdjustmentViewSet, basename="v1-payroll-adjustments")
+router.register("salary-payments", SalaryPaymentViewSet, basename="v1-salary-payments")
+router.register("payroll-collections", PayrollCollectionViewSet, basename="v1-payroll-collections")
+router.register("payroll-reports", PayrollReportViewSet, basename="v1-payroll-reports")
 router.register("users", UserViewSet, basename="v1-users")
 router.register("roles", RoleViewSet, basename="v1-roles")
 router.register("permissions", PermissionViewSet, basename="v1-permissions")

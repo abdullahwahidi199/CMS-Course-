@@ -171,13 +171,24 @@ python manage.py check
 ```
 
 Back up the existing database as part of the normal deployment process first.
-No new application database or institution records are created. JWT lifetimes and
-authentication order remain unchanged. The frontend now retains rotated refresh
-tokens and handles the existing DRF `token_not_valid` response without retrying
-ordinary permission-denied responses. Logout revokes the supplied refresh token.
-Expired access tokens remain invalid, and existing access-token lifetime behavior
-is unchanged. Schedule `python manage.py flushexpiredtokens` daily later if token
-records need routine cleanup; no scheduler is changed by this task.
+No new application database or institution records are created. Access tokens last
+30 minutes, allowing renewal within the existing one-day refresh-token window.
+Refresh tokens rotate on use and previously used or logged-out refresh tokens are
+blacklisted. The existing authentication order and session CSRF checks are preserved.
+
+The frontend shares refresh requests, reuses a token already renewed by another
+request, and uses browser locks where available to coordinate remembered sessions
+between tabs. Temporary network/server failures preserve the saved session; invalid
+refresh tokens end it once. Login and logout requests do not trigger token renewal.
+Logout clears local state immediately and revokes the supplied refresh token even
+when its access token has expired. In-flight requests cannot restore a signed-out
+session or overwrite a newer login. Session restoration offers a retry during
+temporary outages and resumes when the connection returns.
+
+On an existing local database, `python manage.py migrate token_blacklist --noinput`
+applies only the required JWT migrations. Deployment still needs the usual migration
+and backend restart. Schedule `python manage.py flushexpiredtokens` daily later if
+token records need routine cleanup; no scheduler is changed by this task.
 
 ## Next stage: Nginx and HTTPS (manual; not executed here)
 

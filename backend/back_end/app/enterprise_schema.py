@@ -46,6 +46,36 @@ class EnterpriseSchemaView(APIView):
             "/api/v1/dashboards/student/": {"get": {"summary": "Student dashboard", "tags": ["dashboards"]}},
         })
 
+        payroll_resources = {
+            "salary-profiles": True, "salary-agreements": True, "teacher-class-salaries": True,
+            "payroll": False, "salary-advances": True, "payroll-adjustments": True,
+            "salary-payments": False, "payroll-collections": False,
+        }
+        for resource, can_create in payroll_resources.items():
+            root = f"/api/v1/{resource}/"
+            paths[root] = {"get": {"summary": f"List {resource}", "tags": ["payroll"]}}
+            if can_create:
+                paths[root]["post"] = {"summary": f"Create {resource}", "tags": ["payroll"]}
+            paths[root + "{id}/"] = {"get": {"summary": f"Retrieve {resource}", "tags": ["payroll"]}}
+        payroll_actions = {
+            "salary-profiles/workspace-options": "get", "salary-profiles/{id}/history": "get",
+            "salary-profiles/{id}/set-status": "post", "salary-agreements/{id}/close": "post",
+            "teacher-class-salaries/{id}/close": "post", "teacher-class-salaries/bulk": "post", "payroll/overview": "get",
+            "payroll/generate": "post", "payroll/preview": "post",
+            "payroll/{id}/recalculate": "post", "payroll/{id}/submit": "post",
+            "payroll/{id}/return-to-draft": "post", "payroll/{id}/approve": "post",
+            "payroll/{id}/cancel": "post", "payroll/{id}/pay": "post",
+            "payroll/{id}/reconcile": "get", "payroll/{id}/correct": "post",
+            "payroll/{id}/receipt": "get", "payroll-adjustments/{id}/approve": "post",
+            "payroll-adjustments/{id}/cancel": "post", "payroll-collections/{id}/allocate": "post",
+            "payroll-collections/{id}/adjust": "post", "payroll-reports": "get",
+            "payments/{id}/reverse": "post",
+        }
+        for path, method in payroll_actions.items():
+            paths[f"/api/v1/{path}/"] = {
+                method: {"summary": path.replace("/", " ").replace("-", " "), "tags": ["payroll"]}
+            }
+
         return Response({
             "openapi": "3.0.3",
             "info": {

@@ -20,6 +20,7 @@ const metadata = {
   Receipt: { description: "Review fee payment receipts.", keywords: ["receipts", "reciept", "print receipt", "payment receipt"], group: "Finance" },
   Stationery: { description: "Stationery products, sales and stock overview.", keywords: ["stationary", "inventory", "school supplies", "shop", "store"], priority: 85, group: "Stationery" },
   Reports: { description: "Academic, financial and inventory reports.", keywords: ["report", "analytics", "statistics", "exports"], group: "Reports" },
+  "Salaries Report": { description: "Salary totals, fixed pay, teacher shares, payments and outstanding balances.", keywords: ["salary report", "salaries", "payroll report", "wages", "employee earnings"], group: "Reports" },
   Users: { description: "User accounts and system access.", keywords: ["user", "accounts", "logins", "access"], group: "Administration" },
   "Roles & Permissions": { description: "Manage roles and access permissions.", keywords: ["role", "permissions", "rbac", "security", "access control"], group: "Administration" },
   Notifications: { description: "Alerts, reminders and notifications.", keywords: ["alerts", "reminders", "messages"], group: "Account" },

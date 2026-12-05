@@ -81,6 +81,7 @@ def store_old_expense(sender, instance, **kwargs):
 def log_expense_save(sender, instance, created, **kwargs):
     if created:
         ExpenseHistory.objects.create(
+            tenant=instance.tenant,
             name=instance.name,
             amount=instance.amount,
             action='created',
@@ -112,6 +113,7 @@ def log_expense_save(sender, instance, created, **kwargs):
 
             if changes:
                 ExpenseHistory.objects.create(
+                    tenant=instance.tenant,
                     name=instance.name,
                     amount=instance.amount,
                     action='updated',
@@ -129,3 +131,55 @@ def log_expense_delete(sender, instance, **kwargs):
     )
 
 
+
+# Financial inputs are append-only. Authorized services perform explicit, audited
+# transitions using queryset updates while ordinary save/delete paths are rejected.
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models.signals import pre_delete
+from .models import (
+    Payment, StudentLedgerEntry, SalaryProfile, SalaryAgreement,
+    TeacherClassSalaryAgreement, TuitionPaymentAllocation, TuitionPaymentAdjustment,
+    PayrollRecord, PayrollContribution, SalaryAdvance, PayrollAdjustment,
+    SalaryPayment, PayrollAuditEvent,
+)
+
+PAYROLL_IMMUTABLE = (
+    SalaryAgreement, TeacherClassSalaryAgreement, TuitionPaymentAllocation,
+    TuitionPaymentAdjustment, PayrollContribution, SalaryAdvance, PayrollAdjustment,
+    SalaryPayment, PayrollAuditEvent,
+)
+
+
+def protect_financial_save(sender, instance, **kwargs):
+    if not instance.pk or not sender.objects.filter(pk=instance.pk).exists():
+        return
+    if sender in PAYROLL_IMMUTABLE or sender in (Payment, StudentLedgerEntry):
+        raise DjangoValidationError("Financial source records are immutable. Use an authorized adjustment workflow.")
+    if sender is PayrollRecord:
+        original = sender.objects.get(pk=instance.pk)
+        if original.is_locked:
+            raise DjangoValidationError("Finalized payroll is immutable. Use an explicit correction.")
+
+
+def protect_financial_delete(sender, instance, **kwargs):
+    if sender is PayrollContribution and instance.payroll.status == "draft":
+        return
+    raise DjangoValidationError("Financial history cannot be deleted.")
+
+
+for financial_model in (*PAYROLL_IMMUTABLE, Payment, StudentLedgerEntry, PayrollRecord, SalaryProfile):
+    pre_save.connect(protect_financial_save, sender=financial_model, weak=False)
+    pre_delete.connect(protect_financial_delete, sender=financial_model, weak=False)
+
+
+@receiver(pre_save, sender=Expenses)
+def protect_payroll_expense_edit(sender, instance, **kwargs):
+    if instance.pk and (SalaryPayment.objects.filter(expense_id=instance.pk).exists()
+                        or SalaryAdvance.objects.filter(expense_id=instance.pk).exists()):
+        raise DjangoValidationError("Payroll cash expenses are permanent financial records.")
+
+
+@receiver(pre_delete, sender=Expenses)
+def protect_payroll_expense_delete(sender, instance, **kwargs):
+    if SalaryPayment.objects.filter(expense_id=instance.pk).exists() or SalaryAdvance.objects.filter(expense_id=instance.pk).exists():
+        raise DjangoValidationError("Payroll cash expenses are permanent financial records.")

@@ -268,7 +268,7 @@ class PaymentSerializer(BillingTenantRelationsMixin, CalendarModelSerializer):
     class Meta:
         model = Payment
         fields = "__all__"
-        read_only_fields = ["tenant", "created_by", "receipt_number", "received_by", "created_at", "updated_at", "student", "enrollment", "amount", "request_fingerprint"]
+        read_only_fields = ["tenant", "created_by", "receipt_number", "received_by", "created_at", "updated_at", "student", "enrollment", "amount", "request_fingerprint", "currency"]
 
     def validate_amount_paid(self, value):
         if value <= 0:
@@ -285,7 +285,7 @@ class PaymentSerializer(BillingTenantRelationsMixin, CalendarModelSerializer):
                 previous = Payment.objects.filter(tenant=invoice.tenant, idempotency_key=key).first()
                 if previous:
                     from .services.billing_service import payment_fingerprint
-                    fingerprint = payment_fingerprint(invoice=invoice, amount_paid=amount, payment_method=attrs.get("payment_method"), discount_amount=discount, notes=attrs.get("notes", ""), reference_number=attrs.get("reference_number", ""), discount_notes=attrs.get("discount_notes", ""))
+                    fingerprint = payment_fingerprint(invoice=invoice, amount_paid=amount, payment_method=attrs.get("payment_method"), discount_amount=discount, notes=attrs.get("notes", ""), reference_number=attrs.get("reference_number", ""), discount_notes=attrs.get("discount_notes", ""), payment_date=attrs.get("payment_date"))
                     if fingerprint != previous.request_fingerprint:
                         raise serializers.ValidationError({"idempotency_key": "This request identifier has already been used for different payment details."})
                     return attrs

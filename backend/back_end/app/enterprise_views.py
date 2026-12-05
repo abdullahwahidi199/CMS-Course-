@@ -44,6 +44,7 @@ from .enterprise_services import (
     save_assessment_result,
 )
 from .services.billing_service import apply_invoice_discount, billing_period_for_date, cancel_invoice, create_manual_invoice, period_start_date, waive_invoice_balance
+from .services.payroll_collections import collection_cash_total
 from .services.notification_service import ensure_notification_backlog
 from .models import (
     Assessment,
@@ -543,12 +544,12 @@ class InvoiceViewSet(BillingWriteConflictMixin, TenantScopedViewSet):
         queryset = queryset.exclude(status=Invoice.Status.CANCELLED)
         return Response({
             "expected_monthly_revenue": queryset.filter(billing_year=year, billing_month=month).aggregate(total=Sum("final_amount"))["total"] or 0,
-            "collected_revenue": payments.aggregate(total=Sum("amount_paid"))["total"] or 0,
+            "collected_revenue": collection_cash_total(tenant=request.user.tenant, payments=payments),
             "discounts_given": queryset.exclude(status=Invoice.Status.CANCELLED).aggregate(total=Sum("discount"))["total"] or 0,
             "outstanding_revenue": queryset.exclude(status=Invoice.Status.CANCELLED).aggregate(total=Sum("balance"))["total"] or 0,
             "overdue_revenue": queryset.filter(status=Invoice.Status.OVERDUE).aggregate(total=Sum("balance"))["total"] or 0,
-            "todays_collections": payments.filter(payment_date=today).aggregate(total=Sum("amount_paid"))["total"] or 0,
-            "monthly_collections": payments.filter(payment_date__gte=month_start).aggregate(total=Sum("amount_paid"))["total"] or 0,
+            "todays_collections": collection_cash_total(tenant=request.user.tenant, payments=payments, start=today, end=today),
+            "monthly_collections": collection_cash_total(tenant=request.user.tenant, payments=payments, start=month_start, end=today),
             "revenue_by_course": list(queryset.values("course__name").annotate(expected=Sum("final_amount"), collected=Sum("paid_amount"), discounts=Sum("discount"), outstanding=Sum("balance")).order_by("course__name")),
             "revenue_by_month": list(queryset.values("billing_year", "billing_month").annotate(expected=Sum("final_amount"), collected=Sum("paid_amount"), discounts=Sum("discount"), outstanding=Sum("balance")).order_by("billing_year", "billing_month")),
         })
@@ -582,6 +583,7 @@ class PaymentViewSet(BillingWriteConflictMixin, TenantScopedViewSet):
                 discount_notes=serializer.validated_data.get("discount_notes", ""),
                 idempotency_key=serializer.validated_data.get("idempotency_key"),
                 received_by=self.request.user,
+                payment_date=serializer.validated_data.get("payment_date"),
             )
         except ValueError as exc:
             from rest_framework import serializers
@@ -594,7 +596,12 @@ class PaymentViewSet(BillingWriteConflictMixin, TenantScopedViewSet):
     @action(detail=True, methods=["post"])
     def reverse(self, request, pk=None):
         payment = self.get_object()
-        return Response({"detail": f"Payment {payment.receipt_number} is immutable. Create an adjusting payment reversal policy before reversing audit records."}, status=status.HTTP_400_BAD_REQUEST)
+        from .payroll_serializers import TuitionAdjustmentInput, TuitionAdjustmentSerializer
+        from .services.payroll_collections import adjust_collection
+        serializer = TuitionAdjustmentInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        adjustment = adjust_collection(payment=payment, actor=request.user, **serializer.validated_data)
+        return Response(TuitionAdjustmentSerializer(adjustment).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get"])
     def receipt(self, request, pk=None):
@@ -991,25 +998,58 @@ class ReportViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=["get"])
     def revenue(self, request):
-        queryset = self.tenant_filter(Payment).select_related("invoice", "student", "received_by")
-        queryset = self.filtered_dates(queryset, "payment_date")
-        queryset = self.apply_text_filters(queryset, {"source": "invoice__course__name", "cashier": "received_by__username"})
-        queryset = self.apply_exact_filters(queryset, {"payment_method": "payment_method"})
-        queryset = self.apply_search(queryset, ["receipt_number", "student__name", "invoice__invoice_number", "payment_method", "received_by__username"])
-        queryset = self.apply_ordering(queryset, {"payment_date", "amount_paid", "payment_method", "receipt_number"}, "-payment_date")
-        rows = list(queryset.values("id", "receipt_number", "invoice__invoice_number", "student__name", "payment_date", "payment_method", "amount_paid", "invoice__discount", "received_by__username"))
-        paid_invoice_ids = queryset.values_list("invoice_id", flat=True).distinct()
-        invoice_discounts = Invoice.objects.filter(id__in=paid_invoice_ids).aggregate(value=Sum("discount"))["value"] or 0
+        from .models import TuitionPaymentAdjustment
+        receipts = self.tenant_filter(Payment).select_related("invoice", "student", "received_by")
+        receipts = self.filtered_dates(receipts, "payment_date")
+        receipts = self.apply_text_filters(receipts, {"source": "invoice__course__name", "cashier": "received_by__username"})
+        receipts = self.apply_exact_filters(receipts, {"payment_method": "payment_method"})
+        receipts = self.apply_search(receipts, ["receipt_number", "student__name", "invoice__invoice_number", "payment_method", "received_by__username"])
+        refunds = self.tenant_filter(TuitionPaymentAdjustment).select_related("allocation__payment__invoice__student", "created_by")
+        refunds = self.filtered_dates(refunds, "adjustment_date")
+        refunds = self.apply_text_filters(refunds, {"source": "allocation__payment__invoice__course__name", "cashier": "allocation__payment__received_by__username"})
+        refunds = self.apply_exact_filters(refunds, {"payment_method": "allocation__payment__payment_method"})
+        refunds = self.apply_search(refunds, ["allocation__payment__receipt_number", "allocation__payment__invoice__student__name",
+                                             "allocation__payment__invoice__invoice_number", "reason"])
+        queryset = receipts
+        rows = list(receipts.values("id", "receipt_number", "invoice__invoice_number", "student__name", "payment_date",
+                                    "payment_method", "amount_paid", "invoice__discount", "received_by__username"))
+        for row in rows:
+            row["transaction_type"] = "collection"
+        for refund in refunds:
+            payment = refund.allocation.payment
+            rows.append({
+                "id": f"adjustment-{refund.pk}", "receipt_number": payment.receipt_number,
+                "invoice__invoice_number": payment.invoice.invoice_number,
+                "student__name": payment.invoice.student.name, "payment_date": refund.adjustment_date,
+                "payment_method": payment.payment_method, "amount_paid": -refund.amount,
+                "invoice__discount": Decimal("0.00"), "received_by__username": refund.created_by.username,
+                "transaction_type": refund.kind,
+            })
+        ordering = request.query_params.get("ordering", "-payment_date")
+        key = ordering.lstrip("-")
+        if key not in {"payment_date", "amount_paid", "payment_method", "receipt_number"}:
+            key, ordering = "payment_date", "-payment_date"
+        rows.sort(key=lambda row: row[key], reverse=ordering.startswith("-"))
+        gross = receipts.aggregate(value=Sum("amount_paid"))["value"] or Decimal("0.00")
+        refunded = refunds.aggregate(value=Sum("amount"))["value"] or Decimal("0.00")
+        invoice_ids = receipts.values_list("invoice_id", flat=True).distinct()
         summary = {
-            "payments": queryset.count(),
-            "total_revenue": queryset.aggregate(value=Sum("amount_paid"))["value"] or 0,
-            "discounts": invoice_discounts,
-            "average_payment": round(self.decimalize(queryset.aggregate(value=Avg("amount_paid"))["value"]), 2),
+            "payments": receipts.count(), "gross_collections": gross, "refunds": refunded,
+            "total_revenue": gross - refunded,
+            "discounts": Invoice.objects.filter(pk__in=invoice_ids).aggregate(value=Sum("discount"))["value"] or 0,
+            "average_payment": receipts.aggregate(value=Avg("amount_paid"))["value"] or 0,
         }
-        charts = {"monthly_revenue": self.chart(queryset, "payment_date", "amount_paid")}
+        grouped, yearly = {}, {}
+        for row in rows:
+            month, year, calendar = billing_period_for_date(request.user.tenant, row["payment_date"], "revenue")
+            start = period_start_date(month, year, calendar)
+            grouped[start] = grouped.get(start, Decimal("0.00")) + row["amount_paid"]
+            yearly[year] = yearly.get(year, Decimal("0.00")) + row["amount_paid"]
+        charts = {"monthly_revenue": [{"label": self.chart_period_label(day), "value": self.decimalize(cash)}
+                                     for day, cash in sorted(grouped.items())]}
         if request.query_params.get("grouping") == "yearly":
-            charts["yearly_revenue"] = list(queryset.values("payment_date__year").annotate(value=Sum("amount_paid")).order_by("payment_date__year"))
-        return self.report("revenue", queryset, rows, summary, charts, queryset.order_by("-updated_at").values_list("updated_at", flat=True).first())
+            charts["yearly_revenue"] = [{"payment_date__year": year, "value": cash} for year, cash in sorted(yearly.items())]
+        return self.report("revenue", queryset, rows, summary, charts)
 
     @action(detail=False, methods=["get"])
     def students(self, request):

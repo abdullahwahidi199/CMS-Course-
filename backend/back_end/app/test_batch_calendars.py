@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
-from .models import Classes, Role, Tenant, User
+from .models import Classes, Course, Role, Tenant, User
 from .rbac import seed_permissions_and_roles
 from .shamsi import CALENDAR_MODULES, get_module_calendar, normalize_calendar_settings
 
@@ -46,7 +46,8 @@ class BatchCalendarApiTests(TestCase):
         cls.tenant = Tenant.objects.create(name="Batch calendar center", notification_settings={"fee_due": True})
         seed_permissions_and_roles(cls.tenant)
         cls.admin = User.objects.create_user(username="batch-calendar-admin", tenant=cls.tenant, role=Role.objects.get(tenant=cls.tenant, slug="admin"))
-        cls.batch = Classes.objects.create(tenant=cls.tenant, name="Calendar batch", subjects="English", startDate=date(2026, 3, 21), endDate=date(2026, 7, 31))
+        cls.course = Course.objects.create(tenant=cls.tenant, name="English")
+        cls.batch = Classes.objects.create(tenant=cls.tenant, course=cls.course, name="Calendar batch", subjects="English", startDate=date(2026, 3, 21), endDate=date(2026, 7, 31))
 
     def setUp(self):
         self.client = APIClient()
@@ -73,7 +74,7 @@ class BatchCalendarApiTests(TestCase):
 
     def test_create_parses_shamsi_dates_and_returns_the_selected_calendar(self):
         self.set_calendar("gregorian", batches_calendar="shamsi")
-        response = self.client.post("/api/classes/", {"name": "Shamsi batch", "subjects": "Math", "startDate": "1405-01-01", "endDate": "1405-02-10"}, format="json")
+        response = self.client.post("/api/classes/", {"name": "Shamsi batch", "course": self.course.pk, "subjects": "Math", "startDate": "1405-01-01", "endDate": "1405-02-10"}, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         created = Classes.objects.get(pk=response.data["id"])
         self.assertEqual(created.startDate, date(2026, 3, 21))
@@ -83,7 +84,7 @@ class BatchCalendarApiTests(TestCase):
 
     def test_gregorian_picker_values_can_be_saved_when_shamsi_is_selected(self):
         self.set_calendar("gregorian", batches_calendar="shamsi")
-        response = self.client.post("/api/classes/", {"name": "Picker batch", "subjects": "Math", "startDate": "2026-03-21", "endDate": "2026-07-31"}, format="json")
+        response = self.client.post("/api/classes/", {"name": "Picker batch", "course": self.course.pk, "subjects": "Math", "startDate": "2026-03-21", "endDate": "2026-07-31"}, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(Classes.objects.get(pk=response.data["id"]).endDate, date(2026, 7, 31))
         self.assertEqual(response.data["calendar_type"], "shamsi")

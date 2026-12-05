@@ -1015,11 +1015,12 @@ class Payment(TenantOwnedModel):
         MOBILE_MONEY = "mobile_money", "Mobile Money"
         OTHER = "other", "Other"
 
-    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="payments")
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments")
     student = models.ForeignKey(Students, on_delete=models.PROTECT, related_name="payments", null=True, blank=True)
     enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="payments", null=True, blank=True)
     payment_date = models.DateField(default=timezone.localdate)
     payment_method = models.CharField(max_length=20, choices=Method.choices)
+    currency = models.CharField(max_length=3, default="", blank=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     amount_paid = models.DecimalField(max_digits=10, decimal_places=2)
     reference_number = models.CharField(max_length=100, blank=True)
@@ -1463,3 +1464,7 @@ class PublicInquiry(TenantOwnedModel):
 
     def __str__(self):
         return f"{self.visitor_name} - {self.subject or self.source}"
+
+
+# Keep payroll persistence separate while registering it with the existing app.
+from .payroll_models import (SalaryProfile, SalaryAgreement, TeacherClassSalaryAgreement, TuitionPaymentAllocation, TuitionPaymentAdjustment, PayrollRecord, PayrollContribution, SalaryAdvance, PayrollAdjustment, SalaryPayment, PayrollAuditEvent)

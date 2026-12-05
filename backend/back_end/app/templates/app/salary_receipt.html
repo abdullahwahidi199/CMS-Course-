@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Salary receipt {{ record.pk }}</title>
+<style>
+*{box-sizing:border-box}body{font:14px/1.6 Arial,sans-serif;color:#172c3f;background:#f1f5f9;margin:0;padding:32px}
+main{max-width:960px;margin:auto;background:#fff;padding:42px;border:1px solid #dbe4ed;border-radius:12px}
+header{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #0e7490;padding-bottom:22px}
+.logo{max-height:64px;max-width:140px;object-fit:contain}h1{font-size:24px;margin:0}h2{font-size:17px;margin-top:28px}
+p{margin:4px 0}.muted{color:#526475}.label{text-transform:uppercase;font-size:11px;letter-spacing:.12em;color:#0e7490}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:24px 0}.amounts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0}
+.amounts div{background:#f0f9fc;padding:14px;border-radius:6px}.amounts strong{display:block;font-size:21px}
+table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:left;padding:10px;border-bottom:1px solid #dbe4ed;vertical-align:top}th{background:#f1f5f9;font-size:12px}
+.money{text-align:right;white-space:nowrap}tfoot{font-weight:bold}.foot{margin-top:32px;border-top:1px solid #dbe4ed;padding-top:18px;font-size:12px;color:#526475}
+.signatures{display:flex;justify-content:space-between;margin-top:50px}.toolbar{text-align:center;margin:0 0 20px}
+button{background:#0e7490;border:0;color:white;padding:12px 24px;border-radius:6px;cursor:pointer}
+@media print{body{background:white;padding:0}main{border:0;padding:12mm;max-width:none}.toolbar{display:none}tr{break-inside:avoid}thead{display:table-header-group}h2{break-after:avoid}}
+</style></head><body>
+<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div><main>
+<header><div>{% if logo_url %}<img class="logo" src="{{ logo_url }}" alt="Center logo">{% endif %}<h1>{{ center.name }}</h1><p class="muted">{{ center.address }}</p><p class="muted">{{ center.phone }} {{ center.email }}</p></div>
+<div><p class="label">Salary statement</p><h2>#PAY-{{ record.pk }}</h2><p>{{ record.get_status_display }} · Revision {{ record.revision }}</p></div></header>
+<div class="meta"><div><p class="label">Employee</p><h2 style="margin:4px 0">{{ employee.name }}</h2><p>{{ employee.position }}{% if employee.department %} · {{ employee.department }}{% endif %}</p><p>{{ employee.category|title }}</p></div>
+<div><p class="label">Payroll period</p><h2 style="margin:4px 0">{{ record.month }}/{{ record.year }} · {{ record.period_calendar|title }}</h2><p>{{ record.period_start|date:"Y-m-d" }} — {{ record.period_end|date:"Y-m-d" }}</p><p>Currency: {{ record.currency }}</p></div></div>
+<div class="amounts"><div>Net payable<strong>{{ record.net_payable }} {{ record.currency }}</strong></div><div>Total paid<strong>{{ paid }} {{ record.currency }}</strong></div><div>Outstanding<strong>{{ outstanding }} {{ record.currency }}</strong></div></div>
+{% if debit %}<p>Employee debit balance: {{ debit }} {{ record.currency }}. Any future recovery requires an approved adjustment.</p>{% endif %}
+{% if segments %}<h2>Fixed salary agreements</h2><table><thead><tr><th>Effective dates in period</th><th>Agreed monthly amount</th><th>Days</th><th class="money">Earnings</th></tr></thead><tbody>{% for item in segments %}<tr><td>{{ item.from }} — {{ item.to }}</td><td>{{ item.fixed_amount }}</td><td>{{ item.days }}</td><td class="money">{{ item.earnings }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if breakdown %}<h2>Class earnings from actual collections</h2><table><thead><tr><th>Class</th><th>Students</th><th>Collected tuition</th><th>Refunds</th><th>Net eligible</th><th>Share</th><th class="money">Earnings</th></tr></thead><tbody>{% for item in breakdown %}<tr><td>{{ item.class_name }}</td><td>{{ item.contributing_students }}</td><td>{{ item.collected_tuition }}</td><td>{{ item.refunded_tuition }}</td><td>{{ item.eligible_revenue }}</td><td>{{ item.percentage }}%</td><td class="money">{{ item.earnings }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+<h2>Salary calculation</h2><table><tbody>
+<tr><td>Fixed salary</td><td class="money">{{ record.base_amount }}</td></tr><tr><td>Percentage earnings and refund adjustments</td><td class="money">{{ record.percentage_amount }}</td></tr>
+<tr><td>Gross earnings</td><td class="money">{{ record.gross_amount }}</td></tr><tr><td>Bonuses</td><td class="money">{{ record.bonus_amount }}</td></tr>
+<tr><td>Deductions</td><td class="money">−{{ record.deduction_amount }}</td></tr><tr><td>Advances recovered</td><td class="money">−{{ record.recovery_amount }}</td></tr>
+<tr><td>Approved historical corrections</td><td class="money">{{ record.correction_amount }}</td></tr></tbody><tfoot><tr><td>Net payable · {{ record.currency }}</td><td class="money">{{ record.net_payable }}</td></tr></tfoot></table>
+<h2>Payment history</h2><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th>Recorded by</th><th class="money">Amount</th></tr></thead><tbody>
+{% for payment in record.payments.all %}<tr><td>{{ payment.payment_date|date:"Y-m-d" }}</td><td>{{ payment.get_payment_method_display }}</td><td>{{ payment.reference_number|default:"—" }}</td><td>{{ payment.created_by.username }}</td><td class="money">{{ payment.amount }}</td></tr>{% empty %}<tr><td colspan="5">No salary payments recorded.</td></tr>{% endfor %}</tbody></table>
+<div class="signatures"><p>Authorized signature: __________________</p><p>Employee signature: __________________</p></div>
+<div class="foot"><p>Percentage earnings follow collection dates, independent of the academic fee period. Cash receipts already reflect discounts. Refunds use the original teacher share. Advances are cash disbursements; recovery is non-cash.</p>
+<p>Calculation policy: {{ record.calculation_snapshot.policy }}. {% if record.approved_at %}Approved by {{ record.approved_by.username }} on {{ record.approved_at|date:"Y-m-d H:i" }} UTC.{% else %}This statement has not been approved.{% endif %}</p></div>
+</main></body></html>

@@ -121,6 +121,8 @@ class HasRBACPermission(BasePermission):
         permission_action = ACTION_METHOD_PERMISSIONS.get(action, {}).get(method) or ACTION_PERMISSIONS.get(action)
         if resource == "payments" and action == "create":
             permission_action = "collect_payment"
+        if resource == "payments" and action == "reverse":
+            permission_action = "refund"
         if not module or not permission_action:
             return False
         return can(request.user, f"{module}.{permission_action}")

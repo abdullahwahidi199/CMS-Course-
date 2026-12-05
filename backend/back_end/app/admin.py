@@ -86,6 +86,9 @@ class InvoiceAdmin(admin.ModelAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
     list_display = ("receipt_number", "invoice", "student", "payment_date", "payment_method", "amount_paid", "received_by")
     list_filter = ("payment_method", "payment_date")
     search_fields = ("receipt_number", "invoice__invoice_number", "invoice__student__name")
@@ -93,6 +96,9 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(StudentLedgerEntry)
 class StudentLedgerEntryAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
     list_display = ("student", "description", "debit", "credit", "balance", "created_at")
     search_fields = ("student__name", "description")
 
@@ -178,3 +184,20 @@ class PublicInquiryAdmin(admin.ModelAdmin):
     list_display = ("visitor_name", "tenant", "source", "status", "created_at")
     list_filter = ("source", "status")
     search_fields = ("visitor_name", "visitor_email", "visitor_phone", "subject", "message")
+
+
+from .models import (SalaryProfile, SalaryAgreement, TeacherClassSalaryAgreement,
+    TuitionPaymentAllocation, TuitionPaymentAdjustment, PayrollRecord, PayrollContribution,
+    SalaryAdvance, PayrollAdjustment, SalaryPayment, PayrollAuditEvent)
+
+
+class PayrollHistoryAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
+
+
+for payroll_model in (SalaryProfile, SalaryAgreement, TeacherClassSalaryAgreement,
+    TuitionPaymentAllocation, TuitionPaymentAdjustment, PayrollRecord, PayrollContribution,
+    SalaryAdvance, PayrollAdjustment, SalaryPayment, PayrollAuditEvent):
+    admin.site.register(payroll_model, PayrollHistoryAdmin)

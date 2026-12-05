@@ -1,3 +1,4 @@
+from .services.payroll_collections import collection_cash_total
 from asyncio import Event
 from django.shortcuts import render,get_object_or_404
 from django.http import HttpResponse
@@ -267,9 +268,7 @@ class DashboardView(APIView):
         total_classes=Classes.objects.filter(tenant=tenant).count()
         total_staff=Staff.objects.filter(tenant=tenant).count()
         total_rooms=RoomOfClass.objects.filter(tenant=tenant).count()
-        total_earnings=Payment.objects.filter(tenant=tenant).aggregate(
-            total=Sum('amount_paid')
-        )['total'] or 0
+        total_earnings=collection_cash_total(tenant=tenant)
         total_fees=Invoice.objects.filter(tenant=tenant).exclude(status=Invoice.Status.CANCELLED).aggregate(
             total=Sum('final_amount')
         )['total'] or 0
@@ -1260,6 +1259,8 @@ def staffDetailsView(request,id):
             return Response(serializer.data)
         return Response(serializer.errors)
     elif request.method=='DELETE':
+        if hasattr(staff, "salary_profile"):
+            return Response({"detail": "This employee has permanent salary history. End salary agreements and deactivate the salary profile instead."}, status=status.HTTP_400_BAD_REQUEST)
         staff.delete()
         return Response()
 
@@ -1268,9 +1269,7 @@ class SchoolTotalEarnings(APIView):
     rbac_resource = "fees"
 
     def get(self,request):
-        total_earnings=Payment.objects.filter(
-    tenant=request.user.tenant
-).aggregate(total=Sum('amount_paid'))['total'] or 0
+        total_earnings=collection_cash_total(tenant=request.user.tenant)
         return Response({'total_earnings':total_earnings})
 
 @api_view(['GET','POST'])
@@ -1348,6 +1347,8 @@ def expense_lifecycle(request, id, action_name):
     if denied:
         return denied
     expense = get_object_or_404(Expenses, id=id, tenant=request.user.tenant)
+    if hasattr(expense, "salary_payment") or hasattr(expense, "salary_advance"):
+        return Response({"detail": "Payroll cash expenses cannot be archived or edited."}, status=status.HTTP_400_BAD_REQUEST)
     if action_name == "archive":
         expense.is_archived = True
         expense.save(update_fields=["is_archived", "updated_at"])
@@ -1440,6 +1441,8 @@ class expenseDetailsView(RetrieveUpdateDestroyAPIView):
 
     def destroy(self, request, *args, **kwargs):
         expense = self.get_object()
+        if hasattr(expense, "salary_payment") or hasattr(expense, "salary_advance"):
+            return Response({"detail": "Payroll cash expenses cannot be archived."}, status=status.HTTP_400_BAD_REQUEST)
         expense.is_archived = True
         expense.save(update_fields=["is_archived", "updated_at"])
         return Response(ExpensesSerializer(expense).data, status=status.HTTP_200_OK)
@@ -1451,11 +1454,7 @@ class FinancialSummaryView(APIView):
     def get(self, request):
         tenant = request.user.tenant
 
-        total_earnings = Payment.objects.filter(
-            tenant=tenant
-        ).aggregate(
-            total=Sum("amount_paid")
-        )["total"] or 0
+        total_earnings = collection_cash_total(tenant=tenant)
 
         total_expenses = Expenses.objects.filter(
             tenant=tenant

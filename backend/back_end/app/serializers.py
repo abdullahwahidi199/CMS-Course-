@@ -700,6 +700,13 @@ class UserSerializer(CalendarModelSerializer):
 
 class ClassesSerializer(CalendarModelSerializer):
     calendar_module = "batches"
+    course = serializers.PrimaryKeyRelatedField(
+        queryset=Course.objects.all(), required=True, allow_null=False,
+        error_messages={
+            "required": "Select a course for this batch.",
+            "null": "Select a course for this batch.",
+        },
+    )
     enrollments=serializers.SerializerMethodField()
     roomOfClass = serializers.PrimaryKeyRelatedField(
         queryset=RoomOfClass.objects.all(), required=False, allow_null=True
@@ -720,6 +727,12 @@ class ClassesSerializer(CalendarModelSerializer):
         model=Classes
         fields=['id','name','course','course_name','subjects','teachers','teachers_details','startDate','endDate','enrollments','student_count','teachers_count',
                 'total_earnings','roomOfClass','start_time','end_time','capacity','assignments','roomOfClass_details','is_active','is_archived']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request:
+            self.fields["course"].queryset = Course.objects.filter(tenant=request.user.tenant)
 
     def get_total_earnings(self, obj):
         return obj.total_earnings()
@@ -800,6 +813,8 @@ class ExpensesSerializer(CalendarModelSerializer):
         read_only_fields=["tenant","expense_number","created_by","approved_by","approval_date","created_at","updated_at"]
 
     def validate(self, attrs):
+        if self.instance and (hasattr(self.instance, "salary_payment") or hasattr(self.instance, "salary_advance")):
+            raise serializers.ValidationError("Payroll cash expenses are permanent. Use payroll adjustments for corrections.")
         title = attrs.get("title") or attrs.get("name")
         if not title:
             raise serializers.ValidationError({"title": "Expense title is required."})

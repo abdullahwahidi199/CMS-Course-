@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Banknote,
   BookOpenCheck,
   ClipboardCheck,
   Download,
@@ -12,6 +13,9 @@ import {
 import { Link } from "react-router-dom";
 import instance from "../../api/axiosInstance";
 import PageHeader from "../shared/PageHeader";
+import usePermissions from "../../hooks/usePermissions";
+import { useToast } from "../../hooks/useToast";
+import { formatApiError } from "../../utils/apiErrors";
 
 const reports = [
   { label: "Attendance Report", path: "attendance", endpoint: "/v1/reports/attendance/", icon: ClipboardCheck, description: "Daily presence, absence, class, teacher, and student attendance trends." },
@@ -20,6 +24,7 @@ const reports = [
   { label: "Revenue Report", path: "revenue", endpoint: "/v1/reports/revenue/", icon: BarChart3, description: "Revenue by month, year, payment method, cashier, and collection source." },
   { label: "Students Report", path: "students", endpoint: "/v1/reports/students/", icon: GraduationCap, description: "Enrollment, active status, course distribution, and student directory analytics." },
   { label: "Teachers Report", path: "teachers", endpoint: "/v1/reports/teachers/", icon: Users, description: "Teacher headcount, departments, employment status, and joining date views." },
+  { label: "Salaries Report", path: "salaries", endpoint: "/v1/payroll-reports/", icon: Banknote, description: "Fixed salaries, teacher percentage earnings, salary payments, and outstanding balances.", permission: "payroll.reports", exportPermission: "payroll.export", formats: ["csv"] },
   { label: "Inventory Report", path: "inventory", endpoint: "/v1/reports/inventory/", icon: PackageSearch, description: "Stock quantities, low-stock alerts, suppliers, categories, and inventory value." },
   { label: "Stationery Sales Report", path: "stationery-sales", endpoint: "/v1/reports/stationery-sales/", icon: ShoppingCart, description: "Stationery sales, products, cashiers, payment status, and daily trends." },
 ];
@@ -36,12 +41,14 @@ async function downloadFile(endpoint, filename) {
 }
 
 export default function ReportsPage() {
+  const { hasPermission: can } = usePermissions();
+  const { notify } = useToast();
   return (
     <div className="space-y-6">
-      <PageHeader title="Reports" description="Operational analytics for attendance, academics, billing, revenue, students, teachers, inventory, and sales." />
+      <PageHeader title="Reports" description="Operational analytics for attendance, academics, billing, revenue, students, teachers, salaries, inventory, and sales." />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {reports.map((report) => {
+        {reports.filter((report) => !report.permission || can(report.permission)).map((report) => {
           const Icon = report.icon;
           return (
             <section key={report.path} className="rounded-md bg-white p-4 shadow-sm">
@@ -58,20 +65,19 @@ export default function ReportsPage() {
                 <Link className="rounded-md bg-cyan-700 px-3 py-2 text-sm font-semibold text-white" to={report.path}>
                   View Report
                 </Link>
-                <select
+                {(!report.exportPermission || can(report.exportPermission)) && <select
+                  aria-label={"Export " + report.label}
                   className="rounded-md border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700"
                   defaultValue=""
                   onChange={(event) => {
                     if (!event.target.value) return;
-                    downloadFile(`${report.endpoint}?export=${event.target.value}`, `${report.path}.${event.target.value === "excel" ? "xls" : event.target.value}`);
+                    downloadFile(`${report.endpoint}?export=${event.target.value}`, `${report.path}.${event.target.value === "excel" ? "xls" : event.target.value}`).catch((failure) => notify(formatApiError(failure), "error"));
                     event.target.value = "";
                   }}
                 >
                   <option value="">Export</option>
-                  <option value="csv">CSV</option>
-                  <option value="excel">Excel</option>
-                  <option value="pdf">PDF</option>
-                </select>
+                  {(report.formats || ["csv", "excel", "pdf"]).map((format) => <option key={format} value={format}>{format === "excel" ? "Excel" : format.toUpperCase()}</option>)}
+                </select>}
               </div>
             </section>
           );

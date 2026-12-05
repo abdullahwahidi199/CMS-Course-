@@ -21,7 +21,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const { login, user, permissions, initializing } = useContext(AuthContext);
+  const { login, user, permissions, initializing, sessionError, hydrate, tokens } = useContext(AuthContext);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -122,18 +122,19 @@ export default function LoginPage() {
 
         <section className="flex items-center justify-center px-5 py-10 sm:px-8">
           <div className="w-full max-w-md">
-            <ValidatedForm error={error} onSubmit={handleLogin} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <ValidatedForm error={error || sessionError} onSubmit={handleLogin} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
               <div className="mb-8">
                 <BrandLogo variant="primary" width={208} className="mx-auto mb-6" fetchPriority="high" />
                 <h2 className="text-2xl font-semibold text-slate-950">Sign in to your account</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  Your session remains active for one day unless you log out.
+                  Your session renews automatically while you use the app.
                 </p>
               </div>
 
 
 
               <div className="space-y-5">
+                {sessionError && tokens && <button type="button" onClick={hydrate} className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-medium text-cyan-800">Retry restoring session</button>}
                 <label className="block text-sm">
                   <span className="mb-2 block font-medium text-slate-700">Username</span>
                   <span className="relative block">

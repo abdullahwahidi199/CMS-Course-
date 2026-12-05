@@ -15,6 +15,7 @@ const labels = {
   attendance: "Attendance Reports",
   fees: "Fees Report",
   revenue: "Revenue Report",
+  salaries: "Salaries Report",
   teachers: "Teachers",
   inventory: "Inventory Report",
   "stationery-sales": "Stationery Sales",
@@ -47,7 +48,7 @@ export function usePageTitle() {
 export default function Breadcrumbs() {
   const { pathname } = useLocation();
   const parts = pathname.split("/").filter(Boolean);
-  const visible = parts.filter((part) => part !== "admin");
+  const visible = parts.filter((part, index) => part !== "admin" && (part !== "dashboard" || index === parts.length - 1));
 
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-slate-500">

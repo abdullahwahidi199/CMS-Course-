@@ -9,7 +9,8 @@ from django.test import Client, RequestFactory, SimpleTestCase, TestCase, overri
 from django.urls import path
 from django.views.decorators.csrf import csrf_protect
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 
 from back_end.domain_config import DEVELOPMENT_ORIGINS, PRODUCTION_HOSTS, PRODUCTION_ORIGINS, domain_settings
 from .models import Role, Tenant, User
@@ -207,6 +208,76 @@ class DomainAuthenticationTests(TestCase):
                 self.assertEqual(logout.status_code, 204)
                 after_logout = self.client.post("/api/token/refresh/", {"refresh": refresh.data["refresh"]}, format="json", HTTP_HOST=host, secure=True)
                 self.assertEqual(after_logout.status_code, 401)
+
+    def test_access_token_expires_before_the_refresh_window(self):
+        self.assertLess(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"], settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"])
+        token = RefreshToken.for_user(self.user)
+        self.assertLess(token.access_token["exp"], token["exp"])
+
+    def test_refresh_restores_access_after_access_token_has_expired(self):
+        tokens = self.login("edu.asanlink.com")
+        expired_access = AccessToken(tokens["access"])
+        expired_access.set_exp(lifetime=timedelta(seconds=-1))
+        denied = self.client.get("/api/auth/me/", HTTP_HOST="edu.asanlink.com", secure=True,
+                                 HTTP_AUTHORIZATION="Bearer " + str(expired_access))
+        self.assertIn(denied.status_code, (401, 403))
+        response = self.client.post("/api/token/refresh/", {"refresh": tokens["refresh"]}, format="json",
+            HTTP_HOST="edu.asanlink.com", secure=True, HTTP_AUTHORIZATION="Bearer " + str(expired_access))
+        self.assertEqual(response.status_code, 200, response.data)
+        me = self.client.get("/api/auth/me/", HTTP_HOST="edu.asanlink.com", secure=True,
+                             HTTP_AUTHORIZATION="Bearer " + response.data["access"])
+        self.assertEqual(me.status_code, 200, me.data)
+        self.assertEqual(me.data["id"], self.user.pk)
+        renewed = RefreshToken(response.data["refresh"])
+        self.assertTrue(OutstandingToken.objects.filter(jti=renewed["jti"]).exists())
+
+    def test_logout_revokes_refresh_even_with_expired_access(self):
+        tokens = self.login("edu.asanlink.com")
+        expired_access = AccessToken(tokens["access"])
+        expired_access.set_exp(lifetime=timedelta(seconds=-1))
+        response = self.client.post("/api/auth/logout/", {"refresh": tokens["refresh"]}, format="json",
+            HTTP_HOST="edu.asanlink.com", secure=True, HTTP_AUTHORIZATION="Bearer " + str(expired_access))
+        self.assertEqual(response.status_code, 204)
+        response = self.client.post("/api/token/refresh/", {"refresh": tokens["refresh"]}, format="json",
+                                    HTTP_HOST="edu.asanlink.com", secure=True)
+        self.assertEqual(response.status_code, 401, response.data)
+
+    def test_logout_accepts_refresh_without_access_and_repeated_logout_is_safe(self):
+        tokens = self.login("edu.asanlink.com")
+        for refresh in (tokens["refresh"], tokens["refresh"], "invalid-token", ""):
+            response = self.client.post("/api/auth/logout/", {"refresh": refresh}, format="json",
+                                        HTTP_HOST="edu.asanlink.com", secure=True)
+            self.assertEqual(response.status_code, 204)
+        response = self.client.post("/api/token/refresh/", {"refresh": tokens["refresh"]}, format="json",
+                                    HTTP_HOST="edu.asanlink.com", secure=True)
+        self.assertEqual(response.status_code, 401, response.data)
+
+    def test_tokens_issued_before_blacklist_tracking_can_rotate_once(self):
+        legacy = RefreshToken()
+        legacy["user_id"] = self.user.pk
+        self.assertFalse(OutstandingToken.objects.filter(jti=legacy["jti"]).exists())
+        response = self.client.post("/api/token/refresh/", {"refresh": str(legacy)}, format="json",
+                                    HTTP_HOST="edu.asanlink.com", secure=True)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(BlacklistedToken.objects.filter(token__jti=legacy["jti"]).exists())
+        reused = self.client.post("/api/token/refresh/", {"refresh": str(legacy)}, format="json",
+                                  HTTP_HOST="edu.asanlink.com", secure=True)
+        self.assertEqual(reused.status_code, 401, reused.data)
+
+    def test_expired_refresh_token_is_rejected(self):
+        expired = RefreshToken.for_user(self.user)
+        expired.set_exp(lifetime=timedelta(seconds=-1))
+        response = self.client.post("/api/token/refresh/", {"refresh": str(expired)}, format="json",
+                                    HTTP_HOST="edu.asanlink.com", secure=True)
+        self.assertEqual(response.status_code, 401, response.data)
+
+    def test_inactive_user_cannot_refresh_an_existing_session(self):
+        tokens = self.login("edu.asanlink.com")
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        response = self.client.post("/api/token/refresh/", {"refresh": tokens["refresh"]}, format="json",
+                                    HTTP_HOST="edu.asanlink.com", secure=True)
+        self.assertEqual(response.status_code, 401, response.data)
 
     def test_same_jwt_and_account_work_on_the_secondary_domain(self):
         tokens = self.login("edu.asanlink.com")

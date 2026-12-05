@@ -105,7 +105,7 @@ function BatchModal({ batch, courses, teachers, rooms, onClose, onSaved }) {
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-gray-700">Course</span>
-            <select className={inputClass()} value={form.course || ""} onChange={(event) => setValue("course", event.target.value)}>
+            <select required className={inputClass()} value={form.course || ""} onChange={(event) => setValue("course", event.target.value)}>
               <option value="">Select course</option>
               {courses.filter((course) => course.is_active !== false).map((course) => (
                 <option key={course.id} value={course.id}>{course.name}</option>

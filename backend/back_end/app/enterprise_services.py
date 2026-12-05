@@ -26,6 +26,7 @@ from .models import (
     Students,
     Teachers,
 )
+from .services.payroll_collections import collection_cash_total
 from .services.notification_service import notify_admins, send_notification
 from .student_eligibility import active_student_q, is_active_enrollment
 from .shamsi import CALENDAR_SHAMSI, convert_rows_dates, get_module_calendar, to_gregorian, to_shamsi
@@ -153,7 +154,7 @@ def generate_monthly_invoices(*, tenant, month, year, due_date=None, user=None, 
 
 
 @transaction.atomic
-def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes="", idempotency_key=None):
+def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="", reference_number="", discount_amount=0, discount_notes="", idempotency_key=None, payment_date=None):
     from .services.billing_service import record_payment as record
 
     return record(
@@ -166,6 +167,7 @@ def record_payment(*, invoice, amount_paid, payment_method, received_by, notes="
         discount_amount=discount_amount,
         discount_notes=discount_notes,
         idempotency_key=idempotency_key,
+        payment_date=payment_date,
     )
 
 
@@ -302,14 +304,13 @@ def _calendar_year_range(tenant, module, today):
 
 def _monthly_payment_revenue(tenant, today):
     start, end, year = _calendar_year_range(tenant, "fees", today)
-    queryset = Payment.objects.filter(tenant=tenant, payment_date__gte=start, payment_date__lt=end)
-    if get_module_calendar(tenant, "fees") != CALENDAR_SHAMSI:
-        return list(queryset.values("payment_date__month").annotate(total=Sum("amount_paid")).order_by("payment_date__month"))
-
+    from .models import TuitionPaymentAdjustment
+    receipts = Payment.objects.filter(tenant=tenant, payment_date__gte=start, payment_date__lt=end).values_list("payment_date", "amount_paid")
+    refunds = TuitionPaymentAdjustment.objects.filter(tenant=tenant, adjustment_date__gte=start, adjustment_date__lt=end).values_list("adjustment_date", "amount")
     totals = {}
-    for payment in queryset.values("payment_date", "amount_paid"):
-        _, month, _ = to_shamsi(payment["payment_date"])
-        totals[month] = totals.get(month, Decimal("0")) + (payment["amount_paid"] or Decimal("0"))
+    for day, cash in [*receipts, *((day, -cash) for day, cash in refunds)]:
+        month = to_shamsi(day)[1] if get_module_calendar(tenant, "fees") == CALENDAR_SHAMSI else day.month
+        totals[month] = totals.get(month, Decimal("0.00")) + cash
     return [{"payment_date__month": month, "total": total, "year": year} for month, total in sorted(totals.items())]
 
 
@@ -331,8 +332,8 @@ def dashboard_payload(tenant, user):
         "courses": Course.objects.filter(tenant=tenant).count(),
         "todays_attendance": Attendance.objects.filter(active_student_q("student"), is_marked=True, tenant=tenant, date=today, is_present=True).count(),
         "monthly_attendance_percentage": round((present_attendance_month / total_attendance_month) * 100, 2) if total_attendance_month else 0,
-        "collected_fees": Payment.objects.filter(tenant=tenant, payment_date__gte=fees_month_start).aggregate(total=Sum("amount_paid"))["total"] or 0,
-        "monthly_revenue": Payment.objects.filter(tenant=tenant, payment_date__gte=fees_month_start).aggregate(total=Sum("amount_paid"))["total"] or 0,
+        "collected_fees": collection_cash_total(tenant=tenant, start=fees_month_start, end=today),
+        "monthly_revenue": collection_cash_total(tenant=tenant, start=fees_month_start, end=today),
         "pending_fees": Invoice.objects.filter(tenant=tenant, status__in=[Invoice.Status.PENDING, Invoice.Status.PARTIAL]).aggregate(total=Sum("balance"))["total"] or 0,
         "overdue_fees": Invoice.objects.filter(tenant=tenant, status=Invoice.Status.OVERDUE).aggregate(total=Sum("balance"))["total"] or 0,
         "stationery_sales": StationeryPurchase.objects.filter(tenant=tenant, date__gte=inventory_month_start).aggregate(total=Sum("total"))["total"] or 0,

@@ -102,6 +102,7 @@ export default function DataTable({
   bulkActions,
   pageSize = 10,
   calendarModule = "dashboard",
+  allowExport = true,
 }) {
   const calendar = useCalendar(calendarModule);
   const [query, setQuery] = useState("");
@@ -169,12 +170,12 @@ export default function DataTable({
               {action.label}
             </button>
           ))}
-          <button
+          {allowExport && <button
             className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             onClick={() => exportCsv(columns, filteredRows, `${title.toLowerCase().replaceAll(" ", "-")}.csv`)}
           >
             <Download size={16} /> Export
-          </button>
+          </button>}
         </div>
       </div>
 
