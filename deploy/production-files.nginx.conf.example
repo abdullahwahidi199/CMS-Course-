@@ -1,0 +1,20 @@
+# Merge these locations into the EXISTING HTTPS server block for the app.
+# Apply to both domains. Preserve existing TLS, API and SPA route settings.
+# Replace __MEDIA_ROOT__ with settings.MEDIA_ROOT printed by Django using
+# the same virtualenv and environment as the running backend.
+# Replace __FRONTEND_ROOT__ with the Nginx document root containing index.html
+# and brand/, which may differ from the checkout's frontend/front_end/dist.
+# Replace existing /media/ or /brand/ locations; do not duplicate them.
+# For the current VPS paths, see cms.nginx.conf.example.
+
+location ^~ /media/ {
+    alias __MEDIA_ROOT__/;
+    autoindex off;
+    add_header X-Content-Type-Options nosniff always;
+}
+
+location ^~ /brand/ {
+    root __FRONTEND_ROOT__;
+    try_files $uri =404;
+    add_header X-Content-Type-Options nosniff always;
+}

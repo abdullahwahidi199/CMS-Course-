@@ -1,0 +1,62 @@
+# Matches the existing VPS site supplied by the operator.
+# Before installing, confirm Django's MEDIA_ROOT matches the alias below.
+server {
+    server_name edu.asanlink.com courses.asanlink.com;
+
+    root /var/www/cms_frontend;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Keep the existing backend Unix socket and proxy headers.
+    location /api/ {
+        proxy_pass http://unix:/run/cms.sock;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $server_port;
+    }
+
+    location /static/ {
+        alias /var/www/cms/staticfiles/;
+    }
+
+    # settings.MEDIA_ROOT = BASE_DIR / 'media', with BASE_DIR in backend/back_end.
+    location ^~ /media/ {
+        alias /var/www/cms/CMS-Course-/backend/back_end/media/;
+        autoindex off;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    # These files must be copied into /var/www/cms_frontend/brand/.
+    # A missing SVG must return 404 rather than React's HTML page.
+    location ^~ /brand/ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    listen [::]:443 ssl; # managed by Certbot
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/edu.asanlink.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/edu.asanlink.com/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+}
+
+server {
+    if ($host = courses.asanlink.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+    if ($host = edu.asanlink.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+    listen 80;
+    listen [::]:80;
+    server_name edu.asanlink.com courses.asanlink.com;
+    return 404; # managed by Certbot
+}

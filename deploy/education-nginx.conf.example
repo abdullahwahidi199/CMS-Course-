@@ -43,8 +43,17 @@ server {
     location ^~ /static/ {
         alias __APP_ROOT__/backend/back_end/staticfiles/;
     }
+    # Must match Django's MEDIA_ROOT on this VPS. Uploads are not in dist
+    # and are not copied by collectstatic or git pull.
     location ^~ /media/ {
         alias __APP_ROOT__/backend/back_end/media/;
+        autoindex off;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    # Vite copies public/brand into dist/brand. Missing images must not fall
+    # through to React's index.html with a misleading HTTP 200 response.
+    location ^~ /brand/ {
+        try_files $uri =404;
         add_header X-Content-Type-Options nosniff always;
     }
     location ^~ /assets/ {

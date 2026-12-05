@@ -5,7 +5,9 @@ from uuid import uuid4
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import IntegrityError, transaction
+from django.db.backends.postgresql.base import DatabaseWrapper as PostgreSQLDatabaseWrapper
 from django.db.models import Sum
+from django.db.models.query import QuerySet
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -105,6 +107,60 @@ class PayrollTests(TestCase):
         return adjust_collection(actor=self.actor, payment=payment, kind=kind, amount_paid=cash,
             tuition_amount=tuition if tuition is not None else cash, adjustment_date=day,
             reason="Documented tuition refund", idempotency_key=key or uuid4())
+
+    def with_postgres_profile_lock_checks(self, operation):
+        # Compile actual service queries for PostgreSQL while executing against
+        # the isolated test DB. SQLite alone does not enforce row locking.
+        postgres = PostgreSQLDatabaseWrapper({"NAME": "payroll_lock_compilation"})
+        statements = []
+        fetch_all = QuerySet._fetch_all
+
+        def capture_profile_locks(queryset):
+            if queryset.model is SalaryProfile and queryset.query.select_for_update:
+                sql, _ = queryset.query.get_compiler(connection=postgres).as_sql()
+                statements.append(sql)
+            return fetch_all(queryset)
+
+        with patch.object(postgres, "get_autocommit", return_value=False), patch.object(QuerySet, "_fetch_all", capture_profile_locks):
+            result = operation()
+
+        self.assertTrue(statements, "Expected the salary operation to lock its profile.")
+        for sql in statements:
+            self.assertRegex(sql, r'FOR UPDATE OF "app_salaryprofile"\s*$',
+                "Salary locks must exclude the nullable teacher and staff joins.")
+        return result
+
+    def test_api_creates_staff_salary_with_postgres_profile_lock(self):
+        staff = Staff.objects.create(tenant=self.tenant, name="New receptionist",
+            role="Receptionist", phone_number="0700000003")
+        profile = service.create_profile(actor=self.actor, staff=staff)
+        self.assertIsNone(profile.teacher_id)
+
+        response = self.with_postgres_profile_lock_checks(lambda: self.client.post(
+            "/api/v1/salary-agreements/",
+            {"profile": profile.pk, "salary_type": "fixed", "fixed_amount": "8500.00",
+             "currency": "AFN", "effective_from": "2026-02-01",
+             "reason": "Initial staff salary agreement"}, format="json"))
+
+        self.assertEqual(response.status_code, 201, response.data)
+        agreement = profile.agreements.get()
+        self.assertEqual(agreement.fixed_amount, D("8500.00"))
+        self.assertEqual(agreement.tenant_id, self.tenant.pk)
+
+    def test_api_updates_teacher_salary_with_postgres_profile_lock(self):
+        self.assertIsNone(self.fixed.staff_id)
+        previous = self.fixed.agreements.get()
+
+        response = self.with_postgres_profile_lock_checks(lambda: self.client.post(
+            "/api/v1/salary-agreements/",
+            {"profile": self.fixed.pk, "salary_type": "fixed", "fixed_amount": "12000.00",
+             "currency": "AFN", "effective_from": "2026-02-01",
+             "reason": "Agreed teacher salary increase"}, format="json"))
+
+        self.assertEqual(response.status_code, 201, response.data)
+        previous.refresh_from_db()
+        self.assertEqual(previous.effective_to, date(2026, 1, 31))
+        self.assertEqual(self.fixed.agreements.get(pk=response.data["id"]).fixed_amount, D("12000.00"))
 
     def test_complete_three_employee_scenario(self):
         for batch, cash in ((0, "20000"), (1, "18000"), (2, "30000")):

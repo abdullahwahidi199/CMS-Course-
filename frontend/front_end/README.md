@@ -277,6 +277,115 @@ token records need routine cleanup; no scheduler is changed by this task.
    test sign-in, refresh after an expired access token, logout, an uploaded image,
    and a direct refresh on an admin, teacher, and student route on each hostname.
 
+## Repair production image 404s
+
+The supplied VPS configuration uses `/etc/nginx/sites-available/cms`, proxies
+Django through `/run/cms.sock`, and serves the frontend from
+`/var/www/cms_frontend`. The checkout is `/var/www/cms/CMS-Course-/`.
+`deploy/cms.nginx.conf.example` preserves this configuration, including the
+existing static alias, proxy settings, certificates and HTTP redirects. It
+corrects the media alias and adds an explicit `/brand/` location.
+
+Django's settings define `MEDIA_ROOT = BASE_DIR / 'media'`, so uploads belong
+in `/var/www/cms/CMS-Course-/backend/back_end/media/`. The supplied Nginx alias
+points to `/var/www/cms/media/` instead. Confirm the requested file exists in
+the actual upload directory before applying the correction:
+
+```sh
+ls -l /var/www/cms/CMS-Course-/backend/back_end/media/logos/couch.jpg
+```
+
+If production overrides `MEDIA_ROOT`, use the existing backend virtualenv and
+service environment to print its value instead of guessing:
+
+```sh
+cd /var/www/cms/CMS-Course-/backend/back_end
+python manage.py shell -c 'from django.conf import settings; print(settings.MEDIA_ROOT)'
+```
+
+If `couch.jpg` is absent, locate it before changing directories:
+
+```sh
+find /var/www/cms -type f -name couch.jpg
+```
+
+A missing file must be restored from the upload backup or uploaded again in
+Settings. Git and `collectstatic` do not transfer uploads. Preserve the existing
+media directory across releases; changing Nginx does not recreate missing files.
+
+Back up the active configuration and edit only this site:
+
+```sh
+sudo cp -a /etc/nginx/sites-available/cms /etc/nginx/sites-available/cms.before-media-fix.$(date +%Y%m%d-%H%M%S)
+sudo nano /etc/nginx/sites-available/cms
+```
+
+In the existing **HTTPS** server block, replace the old `/media/` location with:
+
+```nginx
+location ^~ /media/ {
+    alias /var/www/cms/CMS-Course-/backend/back_end/media/;
+    autoindex off;
+    add_header X-Content-Type-Options nosniff always;
+}
+```
+
+Add this alongside it. It inherits the existing `/var/www/cms_frontend` root:
+
+```nginx
+location ^~ /brand/ {
+    try_files $uri =404;
+    add_header X-Content-Type-Options nosniff always;
+}
+```
+
+Replace existing locations for these paths instead of adding duplicates. Keep
+the other sites, current API socket, TLS settings and redirects intact. The
+complete matching reference is `deploy/cms.nginx.conf.example`; this is not
+the older HTTP bootstrap template using port 8002.
+
+The branding SVG currently returns React HTML because the requested file is
+missing from the deployed frontend or its routing is incorrect. Restore the
+tracked branding directory without changing the running JS/CSS build:
+
+```sh
+sudo cp -a /var/www/cms/CMS-Course-/frontend/front_end/public/brand /var/www/cms_frontend/
+ls -l /var/www/cms_frontend/brand/logo-horizontal-dark.svg
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+For future builds, copy the **entire** `frontend/front_end/dist/` output into
+`/var/www/cms_frontend/`, including `brand/` and root icons, rather than copying
+only `assets/` and `index.html`.
+
+Nginx's worker account needs directory traversal and file read access, and the
+backend needs write access for new uploads. If a file exists but is unreadable,
+check each parent and test the worker's access (use its actual account if it
+differs from Ubuntu's usual `www-data`):
+
+```sh
+namei -l /var/www/cms/CMS-Course-/backend/back_end/media/logos/couch.jpg
+sudo -u www-data test -r /var/www/cms/CMS-Course-/backend/back_end/media/logos/couch.jpg
+```
+
+Verify both domains with the exact requested filename. A valid image needs
+HTTP 200 and an image Content-Type; HTTP 200 with `text/html` is the SPA
+fallback. A fresh query string can help distinguish cached failures:
+
+```sh
+curl -I 'https://edu.asanlink.com/media/logos/couch.jpg?verify=2'
+curl -I 'https://courses.asanlink.com/media/logos/couch.jpg?verify=2'
+curl -I 'https://edu.asanlink.com/brand/logo-horizontal-dark.svg?verify=2'
+curl -I 'https://courses.asanlink.com/brand/logo-horizontal-dark.svg?verify=2'
+```
+
+The JPG should return `image/jpeg` and the SVG `image/svg+xml`. Purge those
+exact image URLs from Cloudflare's cache if it still serves an old 404 or HTML
+response after fixing the origin. Upload one new logo in Settings and confirm
+its URL also loads, checking that Django and Nginx use the same directory.
+Keep production `DEBUG=False`; Django's development media helper is not the
+production file server.
+
 ## Project validation
 
 ```sh

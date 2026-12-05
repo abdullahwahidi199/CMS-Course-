@@ -25,7 +25,9 @@ TOTAL_FIELDS = ("base_amount", "percentage_amount", "gross_amount", "bonus_amoun
 def _scope(actor, profile, permission):
     authorize(actor, profile.tenant_id, permission)
     lock_tenant(profile.tenant_id)
-    return SalaryProfile.objects.select_for_update().select_related("teacher", "staff").get(pk=profile.pk, tenant_id=actor.tenant_id)
+    # Lock the profile only: teacher and staff are nullable outer joins,
+    # which PostgreSQL cannot include in an unrestricted FOR UPDATE lock.
+    return SalaryProfile.objects.select_for_update(of=("self",)).select_related("teacher", "staff").get(pk=profile.pk, tenant_id=actor.tenant_id)
 
 
 @transaction.atomic
