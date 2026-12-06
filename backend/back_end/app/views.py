@@ -44,6 +44,7 @@ from .models import Tenant,User
 from .services.admission_service import admit_student
 from .services.enrollment_service import create_enrollment, transition_enrollment, transfer_enrollment
 from .services.promotion_service import promote_student
+from .services.staff_service import delete_staff
 from .enterprise_permissions import HasRBACPermission
 from .rbac import can
 from .shamsi import convert_query_date, format_calendar_date, get_module_calendar, normalize_calendar_settings
@@ -1198,20 +1199,27 @@ def staffApi(request):
     denied = method_permission("staff", request)
     if denied:
         return denied
-    if request.method=='GET':
-        staff = Staff.objects.filter(
-    tenant=request.user.tenant
-)
-        serializer=StaffSerializer(staff,many=True)
-        return Response(serializer.data)
+    if request.method == "GET":
+        staff = Staff.objects.filter(tenant=request.user.tenant).select_related("user__role").order_by("name", "id")
+        return Response(StaffSerializer(staff, many=True, context={"request": request}).data)
 
-    if request.method=='POST':
-        serializer=StaffSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save(tenant=request.user.tenant)
-            return Response({'message':'Staff added Successfully'})
-        print('staff addition errors',serializer.errors)
-        return Response(serializer.errors, status=400)
+    serializer = StaffSerializer(data=request.data, context={"request": request})
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def staffAccountOptions(request):
+    denied = require_permission(request.user, "staff.view")
+    if denied:
+        return denied
+    if not any(can(request.user, code) for code in ("users.create", "users.update", "users.assign_role")):
+        raise PermissionDenied("User account access is required to view account roles.")
+    roles = Role.objects.filter(tenant=request.user.tenant, is_active=True, is_archived=False).exclude(
+        slug__in=["super-admin", "super_admin", "teacher", "student"])
+    return Response(list(roles.order_by("name").values("id", "name")))
 
 @api_view(['GET','PUT','DELETE'])
 @permission_classes([IsAuthenticated])
@@ -1244,25 +1252,16 @@ def staffDetailsView(request,id):
     denied = method_permission("staff", request)
     if denied:
         return denied
-    staff = get_object_or_404(
-    Staff,
-    pk=id,
-    tenant=request.user.tenant
-)
-    if request.method=='GET':
-        serializer=StaffSerializer(staff)
+    staff = get_object_or_404(Staff.objects.select_related("user__role"), pk=id, tenant=request.user.tenant)
+    if request.method == "GET":
+        return Response(StaffSerializer(staff, context={"request": request}).data)
+    if request.method == "PUT":
+        serializer = StaffSerializer(staff, data=request.data, partial=True, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(serializer.data)
-    elif request.method=='PUT':
-        serializer=StaffSerializer(staff,data=request.data,partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors)
-    elif request.method=='DELETE':
-        if hasattr(staff, "salary_profile"):
-            return Response({"detail": "This employee has permanent salary history. End salary agreements and deactivate the salary profile instead."}, status=status.HTTP_400_BAD_REQUEST)
-        staff.delete()
-        return Response()
+    delete_staff(actor=request.user, staff=staff)
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 class SchoolTotalEarnings(APIView):
     permission_classes = [HasRBACPermission]

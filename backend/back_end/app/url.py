@@ -1,6 +1,6 @@
 from django.urls import path,include
 from .views import studentsApi,teachersApi,eventsApi,classApi,eventDetail,studentDetailsView,classDetailsView,teacherDetailsView,Mark_attendance_view,StudentByClassView,staffApi,staffDetailsView
-from .views import student_lifecycle, teacher_lifecycle, batch_lifecycle
+from .views import student_lifecycle, teacher_lifecycle, batch_lifecycle, staffAccountOptions
 from .views import SchoolTotalEarnings,expensesApi,expenseDetailsView,expense_dashboard,expense_lifecycle,FinancialSummaryView,ExpenseHistoryApiView,TimetableListView,roomApi,MarksViewSet,CourseViewSet,EnrollmentViewSet
 from .views import AttendanceSessionViewSet, AttendanceRecordViewSet, ExpenseCategoryViewSet, BudgetViewSet, RecurringExpenseViewSet
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -54,6 +54,7 @@ urlpatterns=[
     path('attendance/mark/<int:class_id>/',Mark_attendance_view),
     path('students/by-class/<int:class_id>/',StudentByClassView.as_view()),
     path('staff/',staffApi),
+    path('staff/account-options/', staffAccountOptions, name='staff-account-options'),
     path('staff/<int:id>/',staffDetailsView),
     path('school/earnings/',SchoolTotalEarnings.as_view(),name='school-earnings'),
     path('expenses/dashboard/',expense_dashboard),

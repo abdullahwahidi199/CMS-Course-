@@ -790,9 +790,42 @@ class CourseSerializer(CalendarModelSerializer):
 
 
 class StaffSerializer(CalendarModelSerializer):
+    username = serializers.CharField(source="user.username", required=False, max_length=150,
+        validators=User._meta.get_field("username").validators)
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True, trim_whitespace=False)
+    account_role = serializers.PrimaryKeyRelatedField(source="user.role", queryset=Role.objects.all(), required=False)
+    account_role_name = serializers.CharField(source="user.role.name", read_only=True)
+    account_is_active = serializers.BooleanField(write_only=True, required=False)
+    user_is_active = serializers.BooleanField(source="user.is_active", read_only=True)
+    user_is_deactivated = serializers.BooleanField(source="user.is_deactivated", read_only=True)
+
     class Meta:
-        model=Staff
-        fields='__all__'
+        model = Staff
+        fields = ["id", "tenant", "user", "name", "role", "phone_number", "email", "photo",
+                  "username", "password", "account_role", "account_role_name", "account_is_active",
+                  "user_is_active", "user_is_deactivated"]
+        read_only_fields = ["tenant", "user"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        self.fields["account_role"].queryset = Role.objects.filter(
+            tenant_id=getattr(getattr(request, "user", None), "tenant_id", None))
+        # This is an optional select value, not an unchecked HTML checkbox.
+        self.fields["account_is_active"].default_empty_html = serializers.empty
+
+    def create(self, validated_data):
+        return self._save(validated_data)
+
+    def update(self, instance, validated_data):
+        return self._save(validated_data, instance)
+
+    def _save(self, validated_data, instance=None):
+        from .services.staff_service import save_staff
+        validated_data.pop("tenant", None)
+        return save_staff(actor=self.context["request"].user, staff=instance,
+            user_data=validated_data.pop("user", {}), password=validated_data.pop("password", None),
+            account_is_active=validated_data.pop("account_is_active", None), **validated_data)
 
 class ExpenseCategorySerializer(CalendarModelSerializer):
     class Meta:

@@ -517,6 +517,9 @@ class Attendance(models.Model):
 
 
 class Staff(models.Model):
+    user = models.OneToOneField(
+        "User", on_delete=models.SET_NULL, related_name="staff_profile", null=True, blank=True,
+    )
     tenant = models.ForeignKey(
         Tenant,
         on_delete=models.CASCADE,

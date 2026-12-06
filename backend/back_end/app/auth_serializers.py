@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from .models import Role, RBACPermission, Tenant
 from .rbac import allowed_menus, effective_permission_codes, expand_legacy_classes_codes, grouped_permissions
-from .serializers import StudentsSerializer, TeachersSerializer, TenantSerializer
+from .serializers import StaffSerializer, StudentsSerializer, TeachersSerializer, TenantSerializer
 from .shamsi import CalendarModelSerializer
 
 User = get_user_model()
@@ -107,6 +107,7 @@ class CurrentUserSerializer(CalendarModelSerializer):
     role_slug = serializers.CharField(source="role.slug", read_only=True)
     teacher_profile = TeachersSerializer(read_only=True)
     student_profile = StudentsSerializer(read_only=True)
+    staff_profile = StaffSerializer(read_only=True)
     permissions = serializers.SerializerMethodField()
     permission_groups = serializers.SerializerMethodField()
     menus = serializers.SerializerMethodField()
@@ -124,7 +125,8 @@ class CurrentUserSerializer(CalendarModelSerializer):
             "email",
             "phone",
             "teacher_profile",
-    "student_profile",
+            "student_profile",
+            "staff_profile",
             "avatar",
             "role",
             "role_slug",
@@ -170,6 +172,8 @@ class CurrentUserSerializer(CalendarModelSerializer):
             return TeachersSerializer(obj.teacher_profile).data
         if hasattr(obj, "student_profile"):
             return StudentsSerializer(obj.student_profile).data
+        if hasattr(obj, "staff_profile"):
+            return StaffSerializer(obj.staff_profile, context=self.context).data
         return {
             "name": obj.get_full_name() or obj.username,
             "email": obj.email,
