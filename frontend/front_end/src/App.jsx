@@ -54,6 +54,8 @@ const PayrollPage = lazy(() => import("./components/payroll/PayrollPage"));
 const SalariesReport = lazy(() => import("./components/enterprise/reports/SalariesReport"));
 import StationeryPage from "./components/enterprise/StationeryPage";
 import ReportsPage from "./components/enterprise/ReportsPage";
+import { FINANCE_PERMISSIONS } from "./components/enterprise/reports/financeReportUtils";
+const FinanceReport = lazy(() => import("./components/enterprise/reports/FinanceReport"));
 import AssessmentReport from "./components/enterprise/reports/AssessmentReport";
 import AttendanceReport from "./components/enterprise/reports/AttendanceReport";
 import FeesReport from "./components/enterprise/reports/FeesReport";
@@ -203,6 +205,10 @@ function App() {
                 <ReportsPage />
               </ProtectedRoute>
             }
+          />
+          <Route
+            path="reports/finance"
+            element={<ProtectedRoute requiredPermissions={FINANCE_PERMISSIONS}><Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading finance report...</div>}><FinanceReport /></Suspense></ProtectedRoute>}
           />
           <Route
             path="reports/attendance"

@@ -1149,6 +1149,8 @@ class InventoryTransaction(TenantOwnedModel):
 
 
 class StationeryPurchase(TenantOwnedModel):
+    currency = models.CharField(max_length=3, default="", blank=True)
+
     class PaymentStatus(models.TextChoices):
         PENDING = "pending", "Pending"
         PARTIAL = "partial", "Partial"

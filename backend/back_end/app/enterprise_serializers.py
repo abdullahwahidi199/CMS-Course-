@@ -138,12 +138,12 @@ class AssessmentSerializer(CalendarModelSerializer):
         read_only_fields = ["publish_date", "created_at", "updated_at", "created_by"]
 
     def get_results(self, obj):
-        results = obj.results.filter(
-            student__is_active=True,
-            student__is_archived=False,
-            student__user__is_active=True,
-            student__user__is_deactivated=False,
-        )
+        results = getattr(obj, "active_results", None)
+        if results is None:
+            results = obj.results.filter(
+                student__is_active=True, student__is_archived=False,
+                student__user__is_active=True, student__user__is_deactivated=False,
+            ).select_related("student", "course", "batch", "teacher", "assessment")
         return AssessmentResultSerializer(results, many=True, context=self.context).data
 
     def validate(self, attrs):
@@ -486,6 +486,13 @@ class StationeryPurchaseItemSerializer(CalendarModelSerializer):
 
 class StationeryPurchaseSerializer(CalendarModelSerializer):
     calendar_module = "inventory"
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if value and (len(value) != 3 or not value.isascii() or not value.isalpha()):
+            raise serializers.ValidationError("Enter a three-letter sale currency.")
+        return value
+
     items = StationeryPurchaseItemSerializer(many=True)
 
     class Meta:

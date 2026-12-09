@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   FileBarChart,
   FileClock,
-  FileText,
   GraduationCap,
   Globe2,
   Home,
@@ -23,6 +22,8 @@ import {
   WalletCards,
 } from "lucide-react";
 import { routeForPermission } from "../../routes/appRoutes";
+
+import { FINANCE_PERMISSIONS } from "../enterprise/reports/financeReportUtils";
 
 const pathFor = (permission, fallback) => routeForPermission(permission)?.path || fallback;
 
@@ -61,11 +62,10 @@ export const navigationModules = [
     label: "Finance",
     icon: WalletCards,
     children: [
+      { label: "Finance Report", icon: BarChart3, path: "/admin/dashboard/reports/finance", permission: "reports.view", requiredPermissions: FINANCE_PERMISSIONS },
       { label: "Billing", icon: WalletCards, path: pathFor("fees.view", "/admin/dashboard/billing"), permission: "fees.view" },
       { label: "Salary & Payroll", icon: WalletCards, path: "/admin/dashboard/payroll", permission: "payroll.view" },
       { label: "Expenses", icon: Receipt, path: pathFor("expenses.view", "/admin/dashboard/expenses"), permission: "expenses.view" },
-      { label: "Expense History", icon: FileText, path: "/admin/dashboard/expenses/history", permission: "expenses.view" },
-      { label: "Receipt", icon: Receipt, path: "/admin/dashboard/reciept", permission: "fees.view" },
     ],
   },
   {

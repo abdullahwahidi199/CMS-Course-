@@ -356,20 +356,26 @@ class ShamsiModelSerializer(serializers.ModelSerializer):
     calendar_module = None
 
     def _calendar_type(self):
+        if hasattr(self, "_resolved_calendar"):
+            return self._resolved_calendar
         module = getattr(getattr(self, "Meta", None), "calendar_module", None) or self.calendar_module
         request = self.context.get("request") if hasattr(self, "context") else None
         tenant = getattr(getattr(request, "user", None), "tenant", None)
-        return get_module_calendar(tenant, module)
+        self._resolved_calendar = get_module_calendar(tenant, module)
+        return self._resolved_calendar
 
     def _date_fields(self):
+        if hasattr(self, "_resolved_date_fields"):
+            return self._resolved_date_fields
         model = getattr(getattr(self, "Meta", None), "model", None)
         if not model:
             return {}
-        return {
+        self._resolved_date_fields = {
             field.name: field
             for field in model._meta.get_fields()
             if isinstance(field, (models.DateField, models.DateTimeField))
         }
+        return self._resolved_date_fields
 
     def to_internal_value(self, data):
         if hasattr(data, "copy"):

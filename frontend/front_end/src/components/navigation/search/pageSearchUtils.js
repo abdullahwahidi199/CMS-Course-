@@ -8,7 +8,7 @@ export function createPageIndex(navigation, can = () => false) {
   const pages = new Map();
   const visit = (items, group = "Pages") => {
     for (const item of items) {
-      const allowed = !item.permission || can(item.permission);
+      const allowed = (!item.requiredPermissions || item.requiredPermissions.every(can)) && (!item.permission || can(item.permission));
       if (!allowed && item.requireParentPermission) continue;
       if (allowed && typeof item.path === "string" && item.path.startsWith("/") && !item.path.startsWith("//") && !item.path.includes(":")) {
         const path = item.path.replace(/\/+$/, "") || "/";

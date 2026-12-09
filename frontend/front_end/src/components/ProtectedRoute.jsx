@@ -5,7 +5,7 @@ import instance from "../api/axiosInstance";
 import { firstAccessibleTeacherPath } from "../routes/appRoutes";
 import { parseDate } from "../utils/calendar";
 
-export default function ProtectedRoute({ children, roles, permission }) {
+export default function ProtectedRoute({ children, roles, permission, requiredPermissions }) {
   const { user, initializing, can, sessionError, hydrate, logout } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [expired, setExpired] = useState(false);
@@ -39,7 +39,7 @@ export default function ProtectedRoute({ children, roles, permission }) {
   if (!user && sessionError) return <div role="alert" className="m-4 max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><p>{sessionError}</p><div className="flex gap-3"><button type="button" onClick={hydrate} className="rounded-lg bg-cyan-700 px-4 py-2 font-medium text-white">Try again</button><button type="button" onClick={logout} className="rounded-lg border border-amber-300 px-4 py-2">Sign out</button></div></div>;
   if (!user) return <Navigate to="/" replace />;
   if (roles && !roles.includes(user.role_slug)) return <Navigate to="/access-denied" replace />;
-  if (permission && !can(permission)) {
+  if ((permission && !can(permission)) || (requiredPermissions && !requiredPermissions.every(can))) {
     const roleSlug = user.role_slug || user.role_details?.slug;
     if (roleSlug === "teacher") return <Navigate to={firstAccessibleTeacherPath(user.permissions || [])} replace />;
     return <Navigate to="/access-denied" replace />;

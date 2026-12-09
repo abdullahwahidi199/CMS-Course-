@@ -3,6 +3,7 @@ import { navigationModules } from "../navigationConfig";
 import { createPageIndex } from "./pageSearchUtils";
 
 const metadata = {
+  "Finance Report": { description: "Income, spending, net remaining, and expense categories in one place.", keywords: ["finance", "financial overview", "earned", "spent", "profit", "loss", "balance", "net", "income", "expenses"], priority: 96, group: "Finance" },
   Dashboard: { description: "Daily activity and an overview of your workspace.", keywords: ["home", "overview", "analytics", "summary"], priority: 100, group: "Main" },
   Admission: { description: "Register a student and start their enrollment.", keywords: ["admissions", "admit", "enroll", "enrolment", "new student", "add student"], group: "People" },
   Students: { description: "Student profiles, enrollment and contact information.", keywords: ["student", "pupils", "learners", "enrollment"], priority: 95, group: "People" },

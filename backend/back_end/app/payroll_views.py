@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.db import IntegrityError, OperationalError
+from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -80,7 +81,7 @@ class PayrollViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
 
 
 class SalaryProfileViewSet(PayrollViewSet):
-    queryset = SalaryProfile.objects.select_related("teacher", "staff").prefetch_related("agreements", "class_agreements__batch")
+    queryset = SalaryProfile.objects.select_related("teacher", "staff").prefetch_related("agreements", "class_agreements__batch", Prefetch("teacher__classes", queryset=Classes.objects.all(), to_attr="salary_classes"))
     serializer_class = ProfileSerializer
     permission_map = {**PayrollViewSet.permission_map, "create": "create_agreements",
                       "workspace_options": "view", "set_status": "update_agreements", "history": "view"}

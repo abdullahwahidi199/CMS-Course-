@@ -48,7 +48,7 @@ class RoleSerializer(CalendarModelSerializer):
         }
 
     def get_permission_codes(self, obj):
-        return sorted(expand_legacy_classes_codes(obj.permissions.filter(is_active=True).values_list("code", flat=True)))
+        return sorted(expand_legacy_classes_codes(permission.code for permission in obj.permissions.all() if permission.is_active))
 
 
 class UserManagementSerializer(CalendarModelSerializer):

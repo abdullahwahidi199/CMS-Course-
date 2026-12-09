@@ -16,6 +16,7 @@ from .enterprise_views import (
     StationeryPurchaseViewSet,
     StudentLedgerViewSet,
 )
+from .finance_views import FinanceReportViewSet
 from .auth_views import PermissionViewSet, RoleViewSet, UserViewSet
 from .public_admin_views import (
     PublicAchievementViewSet,
@@ -59,6 +60,7 @@ router.register("inventory-transactions", InventoryTransactionViewSet, basename=
 router.register("stationery-purchases", StationeryPurchaseViewSet, basename="v1-stationery-purchases")
 router.register("dashboards", DashboardViewSet, basename="v1-dashboards")
 router.register("reports", ReportViewSet, basename="v1-reports")
+router.register("finance-report", FinanceReportViewSet, basename="v1-finance-report")
 router.register("notifications", NotificationViewSet, basename="v1-notifications")
 router.register("online-page/settings", TenantPublicSiteSettingsViewSet, basename="v1-online-page-settings")
 router.register("online-page/courses", PublicCourseProgramViewSet, basename="v1-online-page-courses")

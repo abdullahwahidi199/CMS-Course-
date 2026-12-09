@@ -237,9 +237,14 @@ def move_stock(*, item, transaction_type, quantity, user, unit_price=Decimal("0"
 
 
 @transaction.atomic
-def create_stationery_purchase(*, tenant, items, discount, tax, payment_status, user):
+def create_stationery_purchase(*, tenant, items, discount, tax, payment_status, user, currency=""):
+    currency = currency.strip().upper()
+    if currency and (len(currency) != 3 or not currency.isascii() or not currency.isalpha()):
+        raise ValueError("Enter a three-letter sale currency.")
     purchase = StationeryPurchase.objects.create(
         tenant=tenant,
+        currency=currency,
+        date=timezone.localdate(),
         discount=Decimal(str(discount or 0)),
         tax=Decimal(str(tax or 0)),
         payment_status=payment_status,

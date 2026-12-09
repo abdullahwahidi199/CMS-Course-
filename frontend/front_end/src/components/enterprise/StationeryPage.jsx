@@ -1200,6 +1200,7 @@ export default function StationeryPage() {
       try {
         response = await apiCreate("/v1/stationery-purchases/", {
           ...sale,
+          currency,
           items: cart.map(({ item, quantity, price, discount, tax }) => ({ item, quantity, price, discount, tax })),
         });
       } catch (err) {

@@ -2,7 +2,7 @@ export function filterByPermission(items, can) {
   return items
     .map((item) => {
       const children = item.children ? filterByPermission(item.children, can) : undefined;
-      const allowed = !item.permission || can(item.permission) || (!item.requireParentPermission && children?.length);
+      const allowed = (!item.requiredPermissions || item.requiredPermissions.every(can)) && (!item.permission || can(item.permission) || (!item.requireParentPermission && children?.length));
       return allowed ? { ...item, children } : null;
     })
     .filter(Boolean);

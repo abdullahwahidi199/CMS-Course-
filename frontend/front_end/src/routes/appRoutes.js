@@ -9,6 +9,7 @@ export const APP_ROUTES = [
   { label: "Expenses", path: "/admin/dashboard/expenses", permission: "expenses.view" },
   { label: "Inventory", path: "/admin/dashboard/stationery", permission: "stationery.view" },
   { label: "Reports", path: "/admin/dashboard/reports", permission: "reports.view" },
+  { label: "Finance Report", path: "/admin/dashboard/reports/finance", permission: "reports.view" },
   { label: "Salaries Report", path: "/admin/dashboard/reports/salaries", permission: "payroll.reports" },
   { label: "Settings", path: "/admin/dashboard/settings", permission: "settings.view" },
   { label: "Users", path: "/admin/dashboard/users", permission: "users.view" },

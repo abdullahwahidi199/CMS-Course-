@@ -22,11 +22,11 @@ function errorMessage(error, fallback) {
   return formatApiError(data && typeof data === "object" ? data : error?.message, fallback);
 }
 
-function PermissionCheckbox({ checked, mixed = false, disabled, label, onChange }) {
+function PermissionCheckbox({ checked, mixed = false, disabled, saving = false, label, onChange }) {
   const input = useRef(null);
   useEffect(() => { if (input.current) input.current.indeterminate = mixed; }, [mixed]);
-  return <label className={"inline-flex min-h-8 min-w-8 items-center justify-center rounded-md " + (disabled ? "cursor-default opacity-50" : "cursor-pointer hover:bg-cyan-50")}>
-    <input ref={input} type="checkbox" className="h-4 w-4 accent-cyan-700" aria-label={label} aria-checked={mixed ? "mixed" : checked} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+  return <label className={"inline-flex min-h-8 min-w-8 items-center justify-center rounded-md transition-colors motion-reduce:transition-none " + (disabled ? "cursor-default opacity-50" : saving ? "cursor-wait" : "cursor-pointer hover:bg-cyan-50")}>
+    <input ref={input} type="checkbox" className="h-4 w-4 accent-cyan-700" aria-label={label} aria-checked={mixed ? "mixed" : checked} checked={checked} disabled={disabled} aria-disabled={disabled || saving} onChange={(event) => { if (!saving) onChange(event.target.checked); }} />
   </label>;
 }
 
@@ -70,7 +70,7 @@ export default function RoleManagementPage() {
     if (!canManagePermissions || fixedRoleSlugs.has(role.slug) || roleLocks.current.has(role.id) || workspaceLock.current || matrix.loading || !selected.length) return;
     roleLocks.current.add(role.id);
     setBusyRoles((current) => new Set(current).add(role.id));
-    setPermissionNotice(null);
+    setPermissionNotice({ error: false, text: "Saving permissions for " + role.name + "..." });
     const codes = new Set(role.permission_codes || []);
     const ids = new Set(role.permissions || []);
     for (const permission of selected) {
@@ -174,19 +174,19 @@ export default function RoleManagementPage() {
         <div><h3 className="font-semibold text-gray-900">Permission matrix</h3><p className="mt-1 text-xs text-slate-500">{canManagePermissions ? "Use a module checkbox to select all its permissions. A dash means some are selected." : "You have read-only access to these permissions."}</p></div>
         <div className="flex gap-2 text-xs"><button type="button" className="rounded-md border border-gray-200 px-3 py-1.5" onClick={() => setExpanded(Object.fromEntries(Object.keys(groups).map((module) => [module, true])))}>Expand all</button><button type="button" className="rounded-md border border-gray-200 px-3 py-1.5" onClick={() => setExpanded(Object.fromEntries(Object.keys(groups).map((module) => [module, false])))}>Collapse all</button></div>
       </div>
-      {permissionNotice && <p role={permissionNotice.error ? "alert" : "status"} className={"border-b border-slate-100 px-4 py-2 text-xs " + (permissionNotice.error ? "text-red-700" : "text-emerald-700")}>{permissionNotice.text}</p>}
+      <div className="min-h-9 border-b border-slate-100 px-4 py-2 text-xs"><p role={permissionNotice?.error ? "alert" : "status"} aria-atomic="true" className={permissionNotice?.error ? "text-red-700" : busyRoles.size > 0 ? "text-slate-500" : "text-emerald-700"}>{busyRoles.size > 0 ? "Saving permissions..." : permissionNotice?.text}</p></div>
       {matrix.error ? <div className="p-4 text-sm text-red-700" role="alert">{matrix.error}<button type="button" className="ml-3 rounded border border-gray-200 px-2 py-1 text-slate-600" onClick={() => fetchMatrix().catch(() => {})}>Try again</button></div> : !matrix.data ? <div className="p-6 text-sm text-slate-500" role="status">Loading permissions...</div> : !matrixRoles.length ? <p className="p-6 text-sm text-slate-500">No editable roles available.</p> : <div className="max-h-[70vh] overflow-auto">
         <table className="min-w-full divide-y divide-gray-200 text-sm">
-          <thead className="sticky top-0 z-10 bg-gray-50"><tr><th scope="col" className="px-4 py-2.5 text-left font-semibold text-gray-600">Permission</th>{matrixRoles.map((role) => <th scope="col" key={role.id} className="px-3 py-2.5 text-center font-semibold text-gray-600"><span className="inline-flex items-center gap-2 whitespace-nowrap">{role.name}{busyRoles.has(role.id) && <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-label={"Saving " + role.name + " permissions"} />}</span></th>)}</tr></thead>
+          <thead className="sticky top-0 z-10 bg-gray-50"><tr><th scope="col" className="px-4 py-2.5 text-left font-semibold text-gray-600">Permission</th>{matrixRoles.map((role) => <th scope="col" key={role.id} className="px-3 py-2.5 text-center font-semibold text-gray-600"><span className="inline-flex items-center gap-2 whitespace-nowrap">{role.name}<LoaderCircle className={"h-3.5 w-3.5 shrink-0 " + (busyRoles.has(role.id) ? "animate-spin motion-reduce:animate-none" : "invisible")} aria-hidden={!busyRoles.has(role.id)} aria-label={"Saving " + role.name + " permissions"} /></span></th>)}</tr></thead>
           <tbody className="divide-y divide-gray-100">
             {Object.entries(groups).map(([module, permissions]) => <Fragment key={module}>
               <tr className="bg-gray-50"><th scope="row" className="px-4 py-1.5 text-left font-semibold text-gray-900"><button type="button" className="inline-flex min-h-8 items-center gap-2 text-left capitalize" aria-expanded={Boolean(expanded[module])} onClick={() => setExpanded((current) => ({ ...current, [module]: !current[module] }))}><span className="w-3 text-cyan-700" aria-hidden="true">{expanded[module] ? "\u2212" : "+"}</span>{module.replaceAll("_", " ")}</button></th>
                 {matrixRoles.map((role) => {
                   const count = permissions.filter((permission) => role.permission_codes?.includes(permission.code)).length;
-                  return <td key={role.id} className="px-3 py-0.5 text-center"><PermissionCheckbox checked={count === permissions.length && count > 0} mixed={count > 0 && count < permissions.length} disabled={!canManagePermissions || fixedRoleSlugs.has(role.slug) || busyRoles.has(role.id) || workspaceBusy || matrix.loading} label={role.name + ": all " + module + " permissions"} onChange={(enabled) => togglePermissions(role, permissions, enabled)} /></td>;
+                  return <td key={role.id} className="px-3 py-0.5 text-center"><PermissionCheckbox checked={count === permissions.length && count > 0} mixed={count > 0 && count < permissions.length} disabled={!canManagePermissions || fixedRoleSlugs.has(role.slug) || workspaceBusy || matrix.loading} saving={busyRoles.has(role.id)} label={role.name + ": all " + module + " permissions"} onChange={(enabled) => togglePermissions(role, permissions, enabled)} /></td>;
                 })}
               </tr>
-              {expanded[module] && permissions.map((permission) => <tr key={permission.code}><th scope="row" className="py-1 pl-9 pr-4 text-left font-normal text-gray-700">{permission.label}</th>{matrixRoles.map((role) => <td key={role.id} className="px-3 py-0.5 text-center"><PermissionCheckbox checked={role.permission_codes?.includes(permission.code) || false} disabled={!canManagePermissions || fixedRoleSlugs.has(role.slug) || busyRoles.has(role.id) || workspaceBusy || matrix.loading} label={role.name + ": " + permission.label} onChange={(enabled) => togglePermissions(role, [permission], enabled)} /></td>)}</tr>)}
+              {expanded[module] && permissions.map((permission) => <tr key={permission.code}><th scope="row" className="py-1 pl-9 pr-4 text-left font-normal text-gray-700">{permission.label}</th>{matrixRoles.map((role) => <td key={role.id} className="px-3 py-0.5 text-center"><PermissionCheckbox checked={role.permission_codes?.includes(permission.code) || false} disabled={!canManagePermissions || fixedRoleSlugs.has(role.slug) || workspaceBusy || matrix.loading} saving={busyRoles.has(role.id)} label={role.name + ": " + permission.label} onChange={(enabled) => togglePermissions(role, [permission], enabled)} /></td>)}</tr>)}
             </Fragment>)}
           </tbody>
         </table>

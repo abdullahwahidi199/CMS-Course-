@@ -12,8 +12,13 @@ User = get_user_model()
 def get_required_role(*, tenant, slug):
     from app.rbac import seed_missing_permissions
 
-    seed_missing_permissions(tenant)
-    role = Role.objects.filter(tenant=tenant, slug=slug, is_active=True, is_archived=False).first()
+    # Existing roles need no permission bootstrap on the account creation path.
+    role = Role.objects.filter(tenant=tenant, slug=slug).first()
+    if role is None:
+        seed_missing_permissions(tenant)
+        role = Role.objects.filter(tenant=tenant, slug=slug).first()
+    if role is not None and (not role.is_active or role.is_archived):
+        role = None
     if not role:
         raise serializers.ValidationError({
             "role": f"The {slug.title()} role is inactive or archived. Activate it in Roles & Permissions before adding accounts."

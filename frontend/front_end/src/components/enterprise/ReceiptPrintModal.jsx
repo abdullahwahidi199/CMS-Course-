@@ -17,7 +17,7 @@ const ReceiptPrintModal = ({ receipt, tenant, isOpen, onClose }) => {
   const formatCurrency = (amount) =>
     new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: tenant?.currency || "AFN",
+      currency: receipt?.currency || tenant?.currency || "AFN",
       minimumFractionDigits: 2,
     }).format(amount || 0);
 

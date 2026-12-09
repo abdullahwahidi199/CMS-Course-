@@ -10,6 +10,7 @@ import {
   ShoppingCart,
   Users,
 } from "lucide-react";
+import { FINANCE_PERMISSIONS } from "./reports/financeReportUtils";
 import { Link } from "react-router-dom";
 import instance from "../../api/axiosInstance";
 import PageHeader from "../shared/PageHeader";
@@ -41,12 +42,13 @@ async function downloadFile(endpoint, filename) {
 }
 
 export default function ReportsPage() {
-  const { hasPermission: can } = usePermissions();
+  const { hasPermission: can, hasAllPermissions } = usePermissions();
   const { notify } = useToast();
   return (
     <div className="space-y-6">
       <PageHeader title="Reports" description="Operational analytics for attendance, academics, billing, revenue, students, teachers, salaries, inventory, and sales." />
 
+      {hasAllPermissions(FINANCE_PERMISSIONS) && <Link to="finance" className="group flex flex-col justify-between gap-5 rounded-xl border border-teal-200 bg-teal-50 p-6 transition-colors hover:bg-teal-100 sm:flex-row sm:items-center"><div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-700"><BarChart3 size={17} />Financial overview</div><h2 className="text-xl font-semibold tracking-tight text-teal-950">Your finances, in one clear view.</h2><p className="mt-2 text-sm text-teal-800">Collected income, spending, and net remaining. No manual calculations.</p></div><span className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg bg-teal-800 px-4 py-3 text-sm font-semibold text-white sm:self-auto">Open Finance Report <span aria-hidden="true">→</span></span></Link>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {reports.filter((report) => !report.permission || can(report.permission)).map((report) => {
           const Icon = report.icon;

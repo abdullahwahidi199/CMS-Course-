@@ -185,6 +185,9 @@ class ProfileSerializer(ReadOnlyModelSerializer):
     def get_assigned_classes(self, obj):
         if not obj.teacher_id:
             return []
+        classes = getattr(obj.teacher, "salary_classes", None)
+        if classes is not None:
+            return [{key: getattr(batch, key) for key in ("id", "name", "is_active", "is_archived")} for batch in classes if batch.tenant_id == obj.tenant_id]
         return list(obj.teacher.classes.filter(tenant_id=obj.tenant_id).values("id", "name", "is_active", "is_archived"))
 
     class Meta:

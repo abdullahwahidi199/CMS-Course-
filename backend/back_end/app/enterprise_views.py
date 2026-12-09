@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import DateField, DateTimeField
-from django.db.models import Avg, Count, F, Q, Sum
+from django.db.models import Avg, Count, F, Prefetch, Q, Sum
 from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -239,7 +239,12 @@ def receipt_pdf(payment):
 class AssessmentViewSet(TenantScopedViewSet):
     rbac_resource = "assessments"
     serializer_class = AssessmentSerializer
-    queryset = Assessment.objects.select_related("tenant", "course", "batch", "teacher", "created_by").prefetch_related("results")
+    queryset = Assessment.objects.select_related("tenant", "course", "batch", "teacher", "created_by").prefetch_related(Prefetch(
+        "results", queryset=AssessmentResult.objects.filter(
+            student__is_active=True, student__is_archived=False,
+            student__user__is_active=True, student__user__is_deactivated=False,
+        ).select_related("student", "course", "batch", "teacher", "assessment"), to_attr="active_results"
+    ))
     search_fields = ["title", "description", "course__name", "teacher__full_name"]
     ordering_fields = ["assessment_date", "publish_date", "created_at", "title"]
     default_ordering = "-assessment_date"
@@ -728,6 +733,7 @@ class StationeryPurchaseViewSet(TenantScopedViewSet):
                 discount=serializer.validated_data.get("discount", 0),
                 tax=serializer.validated_data.get("tax", 0),
                 payment_status=serializer.validated_data.get("payment_status", StationeryPurchase.PaymentStatus.PENDING),
+                currency=serializer.validated_data.get("currency", ""),
                 user=request.user,
             )
         except ValueError as exc:

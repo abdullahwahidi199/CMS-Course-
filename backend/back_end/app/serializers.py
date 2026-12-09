@@ -315,7 +315,9 @@ class AssignmentSerializer(CalendarModelSerializer):
         read_only_fields = ("created_at", "created_by")
 
     def get_submissions(self, obj):
-        submissions = obj.submissions.filter(active_student_q("student"))
+        submissions = getattr(obj, "active_submissions", None)
+        if submissions is None:
+            submissions = obj.submissions.filter(active_student_q("student"))
         return SubmissionSerializer(submissions, many=True, context=self.context).data
 
 class secondClassMiniSerializer(CalendarModelSerializer):
@@ -502,11 +504,15 @@ class StudentsSerializer(CalendarModelSerializer):
         return AttendanceSerializer(rows, many=True, context=self.context).data
 
     def get_current_enrollments(self, obj):
-        enrollments = obj.enrollments.filter(active_enrollment_q()).select_related("course", "batch__course", "batch__roomOfClass")
+        enrollments = getattr(obj, "current_enrollment_rows", None)
+        if enrollments is None:
+            enrollments = obj.enrollments.filter(active_enrollment_q()).select_related("student", "course", "batch__course", "batch__roomOfClass")
         return EnrollmentSerializer(enrollments, many=True, context=self.context).data
 
     def get_previous_enrollments(self, obj):
-        enrollments = obj.enrollments.exclude(active_enrollment_q()).select_related("course", "batch__course", "batch__roomOfClass")
+        enrollments = getattr(obj, "previous_enrollment_rows", None)
+        if enrollments is None:
+            enrollments = obj.enrollments.exclude(active_enrollment_q()).select_related("student", "course", "batch__course", "batch__roomOfClass")
         return EnrollmentSerializer(enrollments, many=True, context=self.context).data
 
     def get_billing_total(self, obj):
@@ -548,7 +554,7 @@ class StudentsSerializer(CalendarModelSerializer):
     def update(self, instance, validated_data):
         user_data = validated_data.pop("user", {})
         password = validated_data.pop("password", None)
-        return update_student(
+        student = update_student(
             instance,
             username=user_data.get("username"),
             password=password,
@@ -558,6 +564,12 @@ class StudentsSerializer(CalendarModelSerializer):
             phone=user_data.get("phone"),
             **validated_data,
         )
+        # Prefetch to_attr lists survive DRF's relation-cache invalidation.
+        # A status change can move every enrollment between these two groups.
+        for name in ("current_enrollment_rows", "previous_enrollment_rows"):
+            student.__dict__.pop(name, None)
+        return student
+
 
 
 class StudentsListSerializer(CalendarModelSerializer):
@@ -735,14 +747,21 @@ class ClassesSerializer(CalendarModelSerializer):
             self.fields["course"].queryset = Course.objects.filter(tenant=request.user.tenant)
 
     def get_total_earnings(self, obj):
+        if hasattr(obj, "revenue_total"):
+            return obj.revenue_total
         return obj.total_earnings()
     
         
     def get_teachers_count(self, obj):
         return obj.teachers.count()
     def get_enrollments(self, obj):
-        return EnrollmentSerializer(obj.enrollments.filter(active_enrollment_q()), many=True, context=self.context).data
+        enrollments = getattr(obj, "active_enrollments", None)
+        if enrollments is None:
+            enrollments = obj.enrollments.filter(active_enrollment_q()).select_related("student", "course", "batch__course", "batch__roomOfClass")
+        return EnrollmentSerializer(enrollments, many=True, context=self.context).data
     def get_student_count(self, obj):
+        if hasattr(obj, "active_enrollments"):
+            return len(obj.active_enrollments)
         return obj.enrollments.filter(active_enrollment_q()).count()
 
 
@@ -779,10 +798,14 @@ class CourseSerializer(CalendarModelSerializer):
         return obj.batches.count()
 
     def get_active_student_count(self, obj):
+        if hasattr(obj, "active_students_total"):
+            return obj.active_students_total
         return Enrollment.objects.filter(active_enrollment_q(), course=obj).count()
 
     def get_total_revenue(self, obj):
         from .models import Invoice
+        if hasattr(obj, "revenue_total"):
+            return obj.revenue_total
         return Invoice.objects.filter(course=obj).exclude(status=Invoice.Status.CANCELLED).aggregate(total=Sum("paid_amount"))["total"] or 0
 
     def get_teachers_count(self, obj):

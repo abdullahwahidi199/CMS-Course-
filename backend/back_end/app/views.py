@@ -49,6 +49,7 @@ from .enterprise_permissions import HasRBACPermission
 from .rbac import can
 from .shamsi import convert_query_date, format_calendar_date, get_module_calendar, normalize_calendar_settings
 from .student_eligibility import active_enrollment_q, active_student_q
+from .querysets import assignment_submissions, batch_queryset, course_queryset, student_detail_queryset, teacher_queryset
 
 
 def require_permission(user, code):
@@ -463,12 +464,15 @@ def studentsApi(request):
         return denied
     if request.method=='GET':
         zero = Value(Decimal("0.00"), output_field=DecimalField(max_digits=12, decimal_places=2))
-        invoices = Invoice.objects.filter(student_id=OuterRef("pk"), tenant=request.user.tenant).exclude(status=Invoice.Status.CANCELLED)
-        def invoice_total(field):
-            return Coalesce(Subquery(invoices.order_by().values("student_id").annotate(total=Sum(field)).values("total")[:1]), zero)
+        # Aggregate the invoice join once rather than executing four correlated
+        # invoice subqueries for every student. Enrollment filters below use EXISTS
+        # so they cannot multiply these invoice totals.
+        invoice_filter = Q(invoices__tenant=request.user.tenant) & ~Q(invoices__status=Invoice.Status.CANCELLED)
         students = Students.objects.filter(tenant=get_tenant(request)).annotate(
-            billing_total=invoice_total("final_amount"), billing_paid=invoice_total("paid_amount"), billing_outstanding=invoice_total("balance"),
-            billing_invoice_count=Coalesce(Subquery(invoices.order_by().values("student_id").annotate(total=Count("id")).values("total")[:1]), Value(0)),
+            billing_total=Coalesce(Sum("invoices__final_amount", filter=invoice_filter), zero),
+            billing_paid=Coalesce(Sum("invoices__paid_amount", filter=invoice_filter), zero),
+            billing_outstanding=Coalesce(Sum("invoices__balance", filter=invoice_filter), zero),
+            billing_invoice_count=Count("invoices", filter=invoice_filter),
         )
 
         batch = request.query_params.get("batch")
@@ -554,7 +558,8 @@ class studentDetailsView(RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         queryset = Students.objects.filter(
             tenant=self.request.user.tenant
-        ).select_related("user").prefetch_related("marks", "attendances", "enrollments")
+        )
+        queryset = student_detail_queryset(queryset)
         if is_teacher_user(self.request.user):
             queryset = queryset.filter(enrollments__batch__teachers=self.request.user.teacher_profile).distinct()
         return queryset
@@ -583,6 +588,8 @@ class studentDetailsView(RetrieveUpdateDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         student = self.get_object()
         student.archive()
+        for name in ("current_enrollment_rows", "previous_enrollment_rows"):
+            student.__dict__.pop(name, None)
         student.user.is_active = False
         student.user.is_deactivated = True
         student.user.save(update_fields=["is_active", "is_deactivated"])
@@ -593,9 +600,9 @@ class classDetailsView(RetrieveUpdateDestroyAPIView):
     permission_classes = [HasRBACPermission]
     rbac_resource = "batches"
     def get_queryset(self):
-        queryset = Classes.objects.filter(
+        queryset = batch_queryset(Classes.objects.filter(
             tenant=self.request.user.tenant
-        )
+        ))
         if is_teacher_user(self.request.user):
             queryset = queryset.filter(teachers=self.request.user.teacher_profile)
         return queryset
@@ -615,9 +622,7 @@ class teacherDetailsView(RetrieveUpdateDestroyAPIView):
     permission_classes = [HasRBACPermission]
     rbac_resource = "teachers"
     def get_queryset(self):
-        return Teachers.objects.filter(
-            tenant=self.request.user.tenant
-        )
+        return teacher_queryset().filter(tenant=self.request.user.tenant)
     serializer_class=TeachersSerializer
     lookup_field='id'
 
@@ -639,6 +644,8 @@ def student_lifecycle(request, id, action_name):
     student = get_object_or_404(Students, id=id, tenant=request.user.tenant)
     if action_name == "archive":
         student.archive()
+        for name in ("current_enrollment_rows", "previous_enrollment_rows"):
+            student.__dict__.pop(name, None)
         student.user.is_active = False
         student.user.is_deactivated = True
     elif action_name == "restore":
@@ -712,9 +719,7 @@ def teachersApi(request):
     if denied:
         return denied
     if request.method=='GET':
-        teachers = Teachers.objects.filter(
-            tenant=request.user.tenant
-        ).prefetch_related("classes")
+        teachers = teacher_queryset().filter(tenant=request.user.tenant)
         serializer=TeachersSerializer(teachers,many=True,context={"request": request})
         return Response(serializer.data)
 
@@ -749,12 +754,7 @@ def classApi(request):
         if active_only:
             classes = classes.filter(is_active=True, is_archived=False)
         if not summary:
-            classes = classes.prefetch_related(
-    "teachers",
-    "enrollments",
-    "attendances",
-    "assignments"
-)
+            classes = batch_queryset(classes)
         else:
             classes = classes.prefetch_related("teachers").annotate(
                 active_student_count=Count(
@@ -1111,11 +1111,14 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def report(self, request):
         queryset = self.get_queryset().filter(is_marked=True)
-        total = queryset.exclude(status=Attendance.Status.HOLIDAY).count()
-        present = queryset.filter(status=Attendance.Status.PRESENT).count()
-        absent = queryset.filter(status=Attendance.Status.ABSENT).count()
-        late = queryset.filter(status=Attendance.Status.LATE).count()
-        leave = queryset.filter(status__in=[Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE]).count()
+        counts = queryset.aggregate(
+            total=Count("pk", filter=~Q(status=Attendance.Status.HOLIDAY)),
+            present=Count("pk", filter=Q(status=Attendance.Status.PRESENT)),
+            absent=Count("pk", filter=Q(status=Attendance.Status.ABSENT)),
+            late=Count("pk", filter=Q(status=Attendance.Status.LATE)),
+            leave=Count("pk", filter=Q(status__in=[Attendance.Status.EXCUSED, Attendance.Status.SICK_LEAVE])),
+        )
+        total, present, absent, late, leave = (counts[key] for key in ("total", "present", "absent", "late", "leave"))
         return Response({
             "total": total,
             "present": present,
@@ -1143,6 +1146,9 @@ class StudentByClassView(APIView):
     enrollments__is_archived=False,
 ).select_related("user")
         if summary:
+            students = students.prefetch_related(Prefetch(
+                "enrollments", queryset=Enrollment.objects.filter(active_enrollment_q()).select_related("course", "batch"), to_attr="active_enrollments"
+            ))
             mark_filter = Q(marks__enrollment__batch=batch)
             if not Classes.objects.filter(tenant=batch.tenant, name=batch.name).exclude(pk=batch.pk).exists():
                 mark_filter |= Q(marks__enrollment__isnull=True, marks__className=batch.name)
@@ -1165,7 +1171,7 @@ class StudentByClassView(APIView):
         )
             serializer_class = StudentsListSerializer
         else:
-            students = students.prefetch_related("marks", "attendances", "enrollments")
+            students = student_detail_queryset(students)
             serializer_class = StudentsSerializer
         students = students.distinct().order_by("name")
         serializer=serializer_class(students,many=True)
@@ -1402,7 +1408,7 @@ def roomApi(request):
     if request.method=='GET':
         rooms = RoomOfClass.objects.filter(
     tenant=request.user.tenant
-).prefetch_related("classes")
+).prefetch_related(Prefetch("classes", queryset=batch_queryset(Classes.objects.all())))
         serializer=RoomSerializer(rooms,many=True,context={"request": request})
         return Response(serializer.data)
     if request.method=='POST':
@@ -1419,8 +1425,8 @@ class roomDetailsView(RetrieveUpdateDestroyAPIView):
     permission_classes = [HasRBACPermission]
     rbac_resource = "batches"
     def get_queryset(self):
-        return RoomOfClass.objects.filter(
-            tenant=self.request.user.tenant
+        return RoomOfClass.objects.filter(tenant=self.request.user.tenant).prefetch_related(
+            Prefetch("classes", queryset=batch_queryset(Classes.objects.all()))
         )
     serializer_class=RoomSerializer
     lookup_field='id'
@@ -1483,9 +1489,9 @@ class TimetableListView(generics.ListCreateAPIView):
     rbac_resource = "batches"
 
     def get_queryset(self):
-        queryset = Classes.objects.filter(
+        queryset = batch_queryset(Classes.objects.filter(
             tenant=self.request.user.tenant
-        ).order_by("start_time")
+        )).order_by("start_time")
         if is_teacher_user(self.request.user):
             queryset = queryset.filter(teachers=self.request.user.teacher_profile)
         return queryset
@@ -2352,7 +2358,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return Course.objects.filter(tenant=self.request.user.tenant)
+        return course_queryset(Course.objects.filter(tenant=self.request.user.tenant))
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.user.tenant)
@@ -2381,7 +2387,7 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
         return super().handle_exception(exc)
 
     def get_queryset(self):
-        queryset = Enrollment.objects.filter(tenant=self.request.user.tenant).select_related("student__user", "course", "batch")
+        queryset = Enrollment.objects.filter(tenant=self.request.user.tenant).select_related("student__user", "course", "batch__course", "batch__roomOfClass")
         if self.request.query_params.get("operational") in ["1", "true", "yes"]:
             queryset = queryset.filter(active_enrollment_q())
         for field in ("student", "batch", "course", "status"):
@@ -2469,9 +2475,7 @@ class AssignmetViewSet(viewsets.ModelViewSet):
             tenant=self.request.user.tenant
         ).select_related(
             "class_assigned"
-        ).prefetch_related(
-            "submissions"
-        )
+        ).prefetch_related(assignment_submissions())
         if is_teacher_user(self.request.user):
             queryset = queryset.filter(class_assigned__teachers=self.request.user.teacher_profile)
 

@@ -15,6 +15,7 @@ const labels = {
   attendance: "Attendance Reports",
   fees: "Fees Report",
   revenue: "Revenue Report",
+  finance: "Finance Report",
   salaries: "Salaries Report",
   teachers: "Teachers",
   inventory: "Inventory Report",

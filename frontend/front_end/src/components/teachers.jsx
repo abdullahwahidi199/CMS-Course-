@@ -225,14 +225,15 @@ export default function Teachers() {
     if (modalMode === "edit" && !payload.password) delete payload.password;
     try {
       if (modalMode === "edit") {
-        await instance.patch(`/teachers/${editingId}/`, payload);
+        const { data } = await instance.patch(`/teachers/${editingId}/`, payload);
+        setTeachers((rows) => rows.map((teacher) => teacher.id === data.id ? data : teacher));
         setMessage("Teacher updated.");
       } else {
-        await instance.post("/teachers/", payload);
+        const { data } = await instance.post("/teachers/", payload);
+        setTeachers((rows) => [...rows, data]);
         setMessage("Teacher and login account created with the Teacher role.");
       }
       closeModal();
-      await fetchTeachers();
     } catch (err) {
       setError(formatApiError(err, "Could not save teacher."));
     } finally {

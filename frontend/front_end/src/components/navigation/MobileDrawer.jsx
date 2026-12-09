@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import { useRef } from "react";
 import Sidebar from "./Sidebar";
 
@@ -16,10 +15,7 @@ export default function MobileDrawer({ open, onClose }) {
           touchStart.current = null;
         }}
       >
-        <button className="absolute right-3 top-3 z-10 rounded-md p-2 text-slate-300 hover:bg-slate-800 hover:text-white" onClick={onClose} aria-label="Close menu">
-          <X size={20} />
-        </button>
-        <Sidebar collapsed={false} onCollapsedChange={() => {}} onNavigate={onClose} />
+        <Sidebar collapsed={false} onCollapsedChange={() => {}} onNavigate={onClose} onClose={onClose} />
       </div>
     </div>
   );

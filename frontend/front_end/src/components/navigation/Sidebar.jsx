@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { AuthContext } from "../../AuthProvider";
@@ -10,7 +10,7 @@ import SidebarItem from "./SidebarItem";
 import BrandLogo from "../shared/BrandLogo";
 import { BRAND } from "../../brand";
 
-export default function Sidebar({ collapsed, onCollapsedChange, onNavigate }) {
+export default function Sidebar({ collapsed, onCollapsedChange, onNavigate, onClose }) {
   const { user, can } = useContext(AuthContext);
   const location = useLocation();
   const [openGroup, setOpenGroup] = useState("");
@@ -38,7 +38,7 @@ export default function Sidebar({ collapsed, onCollapsedChange, onNavigate }) {
         bg-white
         text-slate-600
         transition-all duration-300 ease-in-out
-        ${collapsed ? "w-16" : "w-60"}
+        ${collapsed ? "w-16" : onClose ? "w-full" : "w-60"}
       `}
     >
       {/* Branding Header */}
@@ -65,6 +65,17 @@ export default function Sidebar({ collapsed, onCollapsedChange, onNavigate }) {
               </div>
             </div>
           </>
+        )}
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="ml-auto flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 lg:hidden"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         )}
 
         <button
